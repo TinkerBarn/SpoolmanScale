@@ -73,6 +73,8 @@ Questions or trouble? Have a look at [Troubleshooting](https://niko11111.github.
 
 ## Features
 
+See the [Snapmaker U1 setup guide](README-U1.md) for the optional local Spoolman integration.
+
 - ⚖️ **Weighing** – a NAU7802 or HX711 load cell amplifier, TARE and optional auto-tare. The scale shows what is on the pad against what your inventory says is left and writes the new weight back. The empty spool comes per spool, filament or vendor, from 153 spools built in or your own presets, down to the gram. No tag and no entry? Hold TARE, pick the empty spool, and the display shows only the filament. [Weighing & calibration](https://niko11111.github.io/SpoolmanScale-Docs/use/weighing/)
 - 🏷️ **Reads the tags of many makers** – Bambu Lab, Creality CFS, Snapmaker, Anycubic ACE, TigerTag, OpenSpool and FilaMan, and with the PN7160 reader also OpenPrintTag. Which tag works with which reader: [Spools, tags & printers](https://niko11111.github.io/SpoolmanScale-Docs/use/compatibility/)
 - 🔗 **Links and writes tags** – any NTAG sticker or MIFARE card can be linked to a spool, and the scale writes OpenSpool, FilaMan, Anycubic ACE, TigerTag and Creality CFS, with every backend. A spool can carry a tag on each side, so a single reader is enough. When you link, the spool whose remaining weight matches the pad comes first, and the scale asks before tag and spool disagree. [NFC tags](https://niko11111.github.io/SpoolmanScale-Docs/use/tags/)
