@@ -30,6 +30,7 @@
 enum WebJobKind : uint8_t {
   WJ_NONE = 0,
   WJ_HOST_TEST,   // GET the backend's health, 4 s
+  WJ_U1_SPOOLS,   // U1 inventory including remaining weight
   WJ_SPOOLS,      // the spool list for the tags page, 8 s
   WJ_GH_CHECK,    // the latest tag on the chosen channel, TLS
   WJ_GH_NOTES,    // one release's notes, TLS
@@ -71,3 +72,6 @@ void webJobTake();
 
 // From appLoop(): drops a result no browser came back for.
 void webJobsTick();
+
+// Give the other inventory page a brief chance to collect its result.
+bool webJobInventoryResultFresh(WebJobKind kind);

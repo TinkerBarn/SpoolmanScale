@@ -12,6 +12,9 @@
 #include "services/auto_weight_state.h"
 #include "services/backend.h"
 #include "services/backend_api.h"
+#include "services/ams_pick.h"
+#include "app/id_spool.h"
+#include "lang.h"
 #include "confirm_popup.h"
 #include "spool_options_popup.h"
 #include "services/spoolman_actions.h"
@@ -280,11 +283,34 @@ static void wpBuildHeaderAndPrimary(lv_obj_t *box) {
   lv_obj_align(s_v.diff, LV_ALIGN_TOP_RIGHT, -WP_X_CLEAR, 28);
   uiPopupCloseX(box, [](lv_event_t *e) { logSD("BTN: WeightPopup -> Close"); closeWeightPopups(); }, NULL);
 
-  s_v.primary = wpButton(box, WP_X, WP_PRIMARY_Y, WP_INNER_W, WP_PRIMARY_H);
+  const bool show_u1 = backendU1Active() && !sm_archived && sm_id > 0;
+  const int primary_w = show_u1 ? 268 : WP_INNER_W;
+  s_v.primary = wpButton(box, WP_X, WP_PRIMARY_Y, primary_w, WP_PRIMARY_H);
   lv_obj_set_style_radius(s_v.primary, UI_RADIUS_BOX, 0);
   s_v.main_lbl = wpLabel(s_v.primary, "", UI_FONT_ICON, UI_COL_OK_TEXT);
   s_v.main_sub = wpLabel(s_v.primary, "", UI_FONT_CAPTION, UI_COL_OK_TEXT_2);
   lv_obj_add_event_cb(s_v.primary, wpPrimaryClicked, LV_EVENT_CLICKED, NULL);
+  if (show_u1) {
+    lv_obj_t* send = wpButton(box, WP_X + primary_w + WP_GAP, WP_PRIMARY_Y,
+                              WP_INNER_W - primary_w - WP_GAP, WP_PRIMARY_H);
+    lv_obj_set_style_bg_color(send, lv_color_hex(UI_COL_CHIP), 0);
+    lv_obj_set_style_border_color(send, lv_color_hex(UI_COL_ACCENT), 0);
+    char send_text[40];
+    snprintf(send_text, sizeof(send_text), LV_SYMBOL_UPLOAD "  %s", T(STR_W_U1_SEND));
+    lv_obj_t* label = wpLabel(send, send_text, UI_FONT_SMALL, UI_COL_ACCENT);
+    lv_obj_center(label);
+    lv_obj_add_event_cb(send, [](lv_event_t*) {
+      if (sm_id != s_spool_id || !sm_found || sm_archived || !backendU1Active()) {
+        closeWeightPopups();
+        return;
+      }
+      const int id = s_spool_id;
+      char name[48];
+      snprintf(name, sizeof(name), "%s", sm_filament_name);
+      closeWeightPopups();
+      amsPickOpenForU1(id, name);
+    }, LV_EVENT_CLICKED, NULL);
+  }
 }
 
 static void wpBuildSwitches(lv_obj_t *box) {

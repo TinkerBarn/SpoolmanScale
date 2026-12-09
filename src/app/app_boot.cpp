@@ -25,6 +25,7 @@
 #include "hardware/sd_logger.h"
 #include "hardware/sound.h"
 #include "services/ams_source.h"
+#include "services/u1_moonraker.h"
 #include "services/app_settings.h"
 #include "services/backend.h"
 #include "services/backend_api.h"
@@ -210,6 +211,7 @@ void appSetup() {
   // in wifiConnect(). Logs only whether tokens are present, never their values.
   backendLoadSettings();
   amsSourceLoadSettings();
+  u1LoadSettings();
   // The remembered networks, read beside the stored one; after initSD() as well.
   wifiKnownBoot();
 

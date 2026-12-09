@@ -60,15 +60,17 @@ static void runHostTest() {
   s_res.refused = serverRefusalSeen();
 }
 
-static void runSpools() {
-  // Four fields per spool instead of the whole record. Without the filter a
+static void runSpools(bool u1) {
+  // Keep the list projection small. Without the filter a
   // large inventory is parsed in full and none of it is used here.
   JsonDocument filter;
   JsonObject f = filter.to<JsonArray>().add<JsonObject>();
   f["id"] = true;
+  if (u1) f["remaining_weight"] = true;
   JsonObject ff = f["filament"].to<JsonObject>();
   ff["name"] = true;
   ff["material"] = true;
+  ff["color_hex"] = true;
   ff["vendor"]["name"] = true;
 
   SpiRamAllocator psram_alloc;
@@ -86,18 +88,26 @@ static void runSpools() {
   for (JsonObjectConst sp : doc.as<JsonArrayConst>()) {
     int id = sp["id"] | 0;
     if (!id) continue;
-    String label = String(sp["filament"]["vendor"]["name"] | "");
-    String name  = String(sp["filament"]["name"] | "");
-    String mat   = String(sp["filament"]["material"] | "");
+    const String vendor = String(sp["filament"]["vendor"]["name"] | "");
+    const String name  = String(sp["filament"]["name"] | "");
+    const String material = String(sp["filament"]["material"] | "");
+    const String color = String(sp["filament"]["color_hex"] | "");
+    String label = vendor;
     if (label.length() && name.length()) label += " ";
     label += name;
-    if (mat.length()) label += " (" + mat + ")";
+    if (material.length()) label += " (" + material + ")";
     if (!first) out += ",";
     first = false;
-    // Escaped rather than stripped of two characters: a tab or a line break in
-    // a name made the reply malformed just the same, and the page's r.json()
-    // then threw and left the list empty.
-    out += "{\"id\":" + String(id) + ",\"label\":\"" + jsonEsc(label.c_str()) + "\"}";
+    out += "{\"id\":" + String(id) + ",\"label\":\"" + jsonEsc(label.c_str()) +
+           "\",\"vendor\":\"" + jsonEsc(vendor.c_str()) +
+           "\",\"name\":\"" + jsonEsc(name.c_str()) + "\",\"material\":\"" +
+           jsonEsc(material.c_str()) + "\",\"color\":\"" + jsonEsc(color.c_str()) + "\"";
+    const auto weight = sp["remaining_weight"];
+    if (!weight.isNull() && weight.as<float>() >= 0) {
+      out += ",\"remaining_weight\":";
+      out += String(weight.as<float>(), 1);
+    }
+    out += "}";
   }
   out += "]";
   s_res.ok = true;
@@ -145,7 +155,8 @@ static void webJobTask(void* arg) {
   (void)arg;
   switch (s_res.kind) {
     case WJ_HOST_TEST: runHostTest(); break;
-    case WJ_SPOOLS:    runSpools();   break;
+    case WJ_SPOOLS:    runSpools(false); break;
+    case WJ_U1_SPOOLS: runSpools(true);  break;
     case WJ_GH_CHECK:  runGhCheck();  break;
     case WJ_GH_NOTES:  runGhNotes();  break;
     case WJ_BAMBU_CATALOG: runBambuCatalog(); break;
@@ -181,7 +192,7 @@ static uint32_t webJobFloor(WebJobKind kind) {
 bool webJobStart(WebJobKind kind, const char* arg, bool flag) {
   if (s_state != WJS_IDLE || kind == WJ_NONE) return false;
   // One inventory at a time, device wide, see backend_job.h.
-  if (kind == WJ_SPOOLS && backendJobState() == BJS_RUNNING) return false;
+  if ((kind == WJ_SPOOLS || kind == WJ_U1_SPOOLS) && backendJobState() == BJS_RUNNING) return false;
   // Checked here rather than inside the task: the stack comes out of the
   // heap the moment the task is created, so testing afterwards would be
   // testing the wrong number.
@@ -215,6 +226,11 @@ bool webJobStart(WebJobKind kind, const char* arg, bool flag) {
 
 WebJobState webJobState() { return s_state; }
 WebJobKind  webJobKind()  { return s_res.kind; }
+
+bool webJobInventoryResultFresh(WebJobKind kind) {
+  constexpr uint32_t collect_grace_ms = 3000;
+  return s_state == WJS_DONE && s_res.kind == kind && millis() - s_done_ms < collect_grace_ms;
+}
 
 const WebJobResult& webJobResult() { return s_res; }
 

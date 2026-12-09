@@ -64,6 +64,7 @@
 #include "ui/remote_link_popup.h"
 #include "ui/tag_write_popup.h"
 #include "services/ams_assign.h"
+#include "services/u1_moonraker.h"
 #include "services/spoolman_actions.h"
 #include "services/backend_api.h"
 #include "services/server_reach.h"
@@ -549,6 +550,16 @@ static void amsMainAssignRun() {
   }
 }
 
+static void u1MainAssignRun() {
+  const int requested_id = u1_main_assign_pending_id;
+  if (!backendU1Active() || requested_id <= 0 || !sm_found || sm_archived ||
+      sm_id != requested_id) {
+    logSD("U1: direct assign dropped, spool changed or U1 inactive");
+    return;
+  }
+  amsPickOpenForU1(requested_id, sm_filament_name);
+}
+
 void appLoop() {
   // Overwritten every pass, so a crumb from a marked section only stands while
   // that section runs. Three stores and a short copy into RTC memory.
@@ -718,6 +729,14 @@ void appLoop() {
   flashLogTick();
   perfSection("jobs");
   webJobsTick();
+  u1Tick();
+  static bool u1_menu_state = false;
+  const bool u1_now_active = backendU1Active();
+  if (u1_now_active != u1_menu_state) {
+    u1_menu_state = u1_now_active;
+    updateAmsAffordance();
+    updateLinkButton();
+  }
   // Gives the kept spool list back once it is too old or was called off. Two
   // comparisons while there is none.
   spoolCacheTick();
@@ -1101,6 +1120,10 @@ void appLoop() {
   if (ams_main_assign_pending) {
     ams_main_assign_pending = false;
     amsMainAssignRun();
+  }
+  if (u1_main_assign_pending) {
+    u1_main_assign_pending = false;
+    u1MainAssignRun();
   }
   if (show_ams_assign_pending) {
     show_ams_assign_pending = false;

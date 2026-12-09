@@ -10,6 +10,7 @@
 #include "hardware/sd_logger.h"
 #include "services/spool_link_rules.h"
 #include "services/ams_source.h"
+#include "services/u1_moonraker.h"
 #include "services/backend.h"
 #include "services/backend_profiles.h"
 #include "services/bambuddy_api.h"
@@ -1507,6 +1508,7 @@ static bool spoolmanHasAmsSource() {
 }
 
 bool backendHasAmsView() {
+  if (u1AmsActive()) return true;
   switch (backendMode()) {
     case BACKEND_FILAMAN:
     case BACKEND_BAMBUDDY: return backendIsConfigured();
@@ -1514,21 +1516,27 @@ bool backendHasAmsView() {
   }
 }
 
+bool backendU1Active() {
+  return u1AmsActive();
+}
+
 bool backendCanAssignAmsSlot() {
+  if (u1AmsActive()) return true;
   return (backendMode() == BACKEND_BAMBUDDY && backendIsConfigured()) ||
          (spoolmanHasAmsSource() && amsSourceCanAssign());
 }
 
 bool backendCanTakeOutOfAms() {
-  return spoolmanHasAmsSource() && amsSourceCanUnassign();
+  return !u1AmsActive() && spoolmanHasAmsSource() && amsSourceCanUnassign();
 }
 
 bool backendAmsIsSeparateServer() {
-  return spoolmanHasAmsSource();
+  return u1AmsActive() || spoolmanHasAmsSource();
 }
 
 int backendListPrinters(AmsPrinterList& out, uint32_t timeout_ms) {
   HttpStallTime stall(__func__);   // the loop stands still for this call
+  if (u1AmsActive()) return u1AmsListPrinters(out, timeout_ms);
   switch (backendMode()) {
     case BACKEND_FILAMAN:
       return filamanListPrinters(backendBaseUrl(), filamanApiKey(), out, timeout_ms);
@@ -1546,6 +1554,7 @@ int backendListPrinters(AmsPrinterList& out, uint32_t timeout_ms) {
 
 int backendGetAmsState(int printer_id, AmsSlotState& out, uint32_t timeout_ms) {
   HttpStallTime stall(__func__);   // the loop stands still for this call
+  if (u1AmsActive()) return u1AmsGetState(printer_id, out, timeout_ms);
   switch (backendMode()) {
     case BACKEND_FILAMAN:
       return filamanGetAmsState(backendBaseUrl(), filamanApiKey(), printer_id,
@@ -1560,9 +1569,17 @@ int backendGetAmsState(int printer_id, AmsSlotState& out, uint32_t timeout_ms) {
   }
 }
 
+int backendU1AssignSpool(int spool_id, int tray_id, uint32_t& confirmation) {
+  HttpStallTime stall(__func__);
+  constexpr int u1_heads = 4;
+  if (!backendU1Active() || tray_id < 0 || tray_id >= u1_heads) return BACKEND_NOT_SUPPORTED;
+  return u1AssignSpool(spool_id, uint8_t(tray_id), 5000, confirmation);
+}
+
 int backendAssignAmsSlot(int spool_id, int printer_id, int ams_id, int tray_id,
                          uint32_t timeout_ms) {
   HttpStallTime stall(__func__);   // the loop stands still for this call
+  if (u1AmsActive()) return u1AmsAssign(spool_id, printer_id, ams_id, tray_id, timeout_ms);
   if (spoolmanHasAmsSource()) {
     return amsSourceAssign(spool_id, printer_id, ams_id, tray_id, timeout_ms);
   }
@@ -1581,6 +1598,7 @@ int backendAssignAmsSlot(int spool_id, int printer_id, int ams_id, int tray_id,
 int backendUnassignAmsSlot(int spool_id, int printer_id, int ams_id, int tray_id,
                            uint32_t timeout_ms) {
   HttpStallTime stall(__func__);   // the loop stands still for this call
+  if (u1AmsActive()) return notSupported("UnassignU1Slot");
   if (spoolmanHasAmsSource()) {
     return amsSourceUnassign(printer_id, ams_id, tray_id, timeout_ms);
   }

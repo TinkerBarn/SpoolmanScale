@@ -28,3 +28,5 @@ void closeConfirmPopups();
 // Asked when BamBuddy's own inventory would clamp the measurement to the
 // label weight. Built from appLoop(), never from a write path.
 void showBamBuddyCapPopup(float measured_g, float label_g);
+
+constexpr int CONFIRM_U1_OVERWRITE = 8;

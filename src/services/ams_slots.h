@@ -288,6 +288,7 @@ struct AmsSlotState {
   // backend that simply does not know yet an offline printer.
   bool        conn_known;           // the backend actually stated the above
   bool        ams_exists;           // the printer reports an AMS at all
+  char        u1_vendor[4][32];     // active filament vendor per U1 head
 };
 
 // 9.5 kB with twelve units, measured; the budget leaves a little room.

@@ -781,7 +781,8 @@ static void routes(WebServer &srv) {
       webJobTake();
       return;
     }
-    if (webJobState() == WJS_RUNNING || backendJobState() == BJS_RUNNING) {
+    if (webJobState() == WJS_RUNNING || backendJobState() == BJS_RUNNING ||
+        webJobInventoryResultFresh(WJ_U1_SPOOLS)) {
       // Ours, another job's, or the lookup's inventory on the backend
       // worker: the page asks again either way.
       srv.send(202, "application/json", "{\"pending\":true}");

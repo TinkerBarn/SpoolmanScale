@@ -198,6 +198,9 @@ wifi_ssid	both	ui/wifi_setup_screen.cpp:wifiSetupConnectWith	web/pages/page_conf
 wk_*	both	ui/wifi_saved_screen.cpp:wifiKnownForgetSsid	web/pages/page_config_wifi.cpp:wifiKnownForgetSsid
 wk_n	internal	-	-	how many networks are remembered, kept with the list
 zero_offset	device	ui/factor_screen.cpp:saveTareOffset	-	set while calibrating
+u1_enabled	web	-	web/pages/page_u1.cpp:/api/u1/settings	the printer and host are configured in the U1 page
+u1_host	web	-	web/pages/page_u1.cpp:/api/u1/settings	the printer and host are configured in the U1 page
+u1_port	web	-	web/pages/page_u1.cpp:/api/u1/settings	the printer and host are configured in the U1 page
 
 # ---- Keys the check cannot read by name ------------------------------------
 #

@@ -11,6 +11,7 @@
 #include "hardware/psram_new.h"
 #include "hardware/sd_logger.h"
 #include "services/ams_weights.h"
+#include "services/ams_pick.h"
 #include "services/backend_api.h"
 #include "services/http_progress.h"
 #include "services/server_reach.h"
@@ -21,6 +22,7 @@
 #include "ui/navigation.h"
 #include "ui/theme.h"
 #include "ui/ams_rack.h"
+#include "ui/u1_toolheads.h"
 #include "ui/ui_common.h"
 
 // Last, and after everything that pulls in ArduinoJson: its template
@@ -186,6 +188,7 @@ static int  s_detail_tray    = -1;
 static bool s_info_mode      = false;
 static lv_obj_t* s_info_btn  = nullptr;
 static lv_obj_t* s_headline_lbl = nullptr;
+static lv_obj_t* s_u1_spool_card = nullptr;
 // PICK only: the footer's Cancel drains over PICK_COUNTDOWN_MS and the page
 // closes as if it was pressed. The clock restarts on every tap on the page
 // and stands still while a detail card is open, so it only runs out on a
@@ -262,6 +265,7 @@ static void closeAmsView() {
   s_status   = nullptr;
   s_info_btn = nullptr;
   s_headline_lbl = nullptr;
+  s_u1_spool_card = nullptr;
   s_printer_btn  = nullptr;
   s_printer_lbl  = nullptr;
   s_cancel_fill  = nullptr;
@@ -342,6 +346,7 @@ static void setStatus(const char* text) {
   strncpy(buf, text ? text : "", sizeof(buf) - 1);
   buf[sizeof(buf) - 1] = '\0';
   lv_label_set_text(s_status, buf);
+  lv_obj_set_style_text_color(s_status, lv_color_hex(UI_COL_INK_2), 0);
   lv_obj_clear_flag(s_status, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -414,6 +419,10 @@ static void tileClicked(lv_event_t* e) {
   }
 
   if (!s_cb) return;
+  if (backendU1Active() && (!s_state->valid || strcmp(s_state->state, "standby") != 0)) {
+    setStatus(T(STR_U1_NOT_STANDBY));
+    return;
+  }
   // The external holder is not a bay a spool can be pinned to - the server
   // refuses it. It used to be built unclickable, which left a tap on it
   // silent; now it says why.
@@ -770,6 +779,13 @@ static bool unitHasShownBay(const AmsSlotUnit& unit) {
 static void layoutGrid(const AmsSlotState& st) {
   if (!s_body) return;
   logLvMem("amsview/pre", 0);
+  if (backendU1Active() && st.unit_count) {
+    if (!uiU1Toolheads(s_body, st, tileClicked, s_mode == AMS_VIEW_PICK)) {
+      setStatus(T(STR_AMSV_ERR_FULL));
+      logSD("U1: could not allocate all four toolhead cards");
+    }
+    return;
+  }
   int tiles = 0;
   int y = 0;
   s_printing = printerIsPrinting(st.state);
@@ -981,7 +997,7 @@ static void buildScreen() {
   if (!s_scr) return;
 
   char title[32];
-  copyT(title, sizeof(title), STR_AMSV_TITLE);
+  copyT(title, sizeof(title), backendU1Active() ? STR_W_U1_TITLE : STR_AMSV_TITLE);
   buildSubHeader(s_scr, title, backCb);
 
   // The reload chip, in the header between the title and the close button,
@@ -1019,7 +1035,20 @@ static void buildScreen() {
   // The spool being placed, so the comparison with a bay is on one screen.
   // Only in PICK: in BROWSE there is no spool in hand and the line would
   // take a row of tiles worth of space to say nothing.
-  if (modeAsks() && s_headline[0]) {
+  if (s_mode == AMS_VIEW_PICK && backendU1Active() && amsPickPendingSpoolId() > 0) {
+    s_u1_spool_card = lv_obj_create(s_scr);
+    if (s_u1_spool_card) {
+      lv_obj_set_pos(s_u1_spool_card, AMSV_MARGIN, top);
+      lv_obj_set_size(s_u1_spool_card, 480 - 2*AMSV_MARGIN, U1_SPOOL_CARD_H_PX);
+      lv_obj_set_style_pad_all(s_u1_spool_card, 0, 0);
+      lv_obj_set_style_radius(s_u1_spool_card, UI_RADIUS_BOX, 0);
+      lv_obj_set_style_bg_color(s_u1_spool_card, lv_color_hex(UI_COL_CHIP), 0);
+      lv_obj_set_style_border_color(s_u1_spool_card, lv_color_hex(UI_COL_RULE), 0);
+      lv_obj_set_style_border_width(s_u1_spool_card, UI_LEAVE_BORDER_W, 0);
+      lv_obj_clear_flag(s_u1_spool_card, LV_OBJ_FLAG_SCROLLABLE);
+      top += U1_SPOOL_CARD_H_PX;
+    }
+  } else if (modeAsks() && s_headline[0]) {
     lv_obj_t* h = lv_label_create(s_scr);
     if (h) {
       lv_label_set_text(h, s_headline);
@@ -1067,6 +1096,7 @@ static void buildScreen() {
   s_status = lv_label_create(s_scr);
   if (s_status) {
     lv_label_set_text(s_status, "");
+    if (backendU1Active()) uiU1StatusInit(s_status);
     lv_obj_set_style_text_color(s_status, lv_color_hex(UI_COL_INK_2), 0);
     lv_obj_set_style_text_font(s_status, UI_FONT_BODY, 0);
     // One line with a real height, so a long printer name is cut with dots
@@ -1098,7 +1128,9 @@ static void buildScreen() {
   // the info switch beside it - the one place a tap already means something,
   // so the only place the two have to be told apart.
   // WINDOW: the one action this mode exists for, and the way out beside it.
-  if (s_mode == AMS_VIEW_PICK) {
+  if (s_mode == AMS_VIEW_PICK && backendU1Active()) {
+    addCancelFill(leaveCancel(footButton((480 - AMSV_FOOT_BTN_W) / 2, STR_CANCEL, false, footCancelCb)));
+  } else if (s_mode == AMS_VIEW_PICK) {
     s_info_btn = footButton(240 - AMSV_FOOT_GAP / 2 - AMSV_FOOT_BTN_W,
                             STR_AMSV_INFO, false, footInfoCb);
     addCancelFill(leaveCancel(footButton(240 + AMSV_FOOT_GAP / 2, STR_CANCEL, false, footCancelCb)));
@@ -1163,6 +1195,10 @@ static void fetchAndDraw() {
   if (!wifi_ok) {
     setStatus(T(STR_AMSV_ERR_NET));
     return;
+  }
+
+  if (s_u1_spool_card) {
+    uiU1SpoolCard(s_u1_spool_card, amsPickPendingSpoolId(), s_headline);
   }
 
   if (s_printers.count == 0) {
@@ -1274,9 +1310,17 @@ static void fetchAndDraw() {
       lv_obj_clear_flag(s_status, LV_OBJ_FLAG_HIDDEN);
     } else {
       char line[80];
-      if (what[0]) snprintf(line, sizeof(line), "%s - %s", s_state->printer, what);
+      if (backendU1Active() && s_mode == AMS_VIEW_PICK && strcmp(s_state->state, "standby") != 0)
+        copyT(line, sizeof(line), STR_U1_NOT_STANDBY);
+      else if (backendU1Active() && strcmp(s_state->state, "standby") == 0)
+        copyT(line, sizeof(line), STR_AMSV_STATE_IDLE);
+      else if (backendU1Active() && strcmp(s_state->state, "printing") == 0)
+        copyT(line, sizeof(line), STR_AMSD_PRINTING);
+      else if (backendU1Active()) snprintf(line, sizeof(line), "%s", what);
+      else if (what[0]) snprintf(line, sizeof(line), "%s - %s", s_state->printer, what);
       else         snprintf(line, sizeof(line), "%s", s_state->printer);
       setStatus(line);
+      if (backendU1Active()) uiU1Status(s_status, line, strcmp(s_state->state, "standby") == 0);
     }
   }
 

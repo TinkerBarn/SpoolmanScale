@@ -61,7 +61,7 @@ void buildScaleSubScreen() {
   // conditions as the header chip and the zone-4 button: a backend that can
   // show an AMS, and a printer known to have one - without the second the row
   // leads to an empty page.
-  if (backendHasAmsView() && amsPresenceHasAms()) {
+  if (backendU1Active() || (backendHasAmsView() && amsPresenceHasAms())) {
     char buf_t[32]; copyT(buf_t, sizeof(buf_t), STR_AMSV_BTN);
     char buf_s[40]; copyT(buf_s, sizeof(buf_s), STR_AMSV_BTN_SUB);
     lv_obj_t *btn = makeListBtn(list, LV_SYMBOL_LIST, buf_t, buf_s);

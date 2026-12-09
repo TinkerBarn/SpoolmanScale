@@ -529,6 +529,7 @@ void showConfirmPopup(const char* msg, int action) {
     if (act == 3) s_job = CJ_ARCHIVE;
     // 7 = release the tag of the spool just archived. Flags only.
     if (act == 7) freeTagConfirmed();
+    if (act == CONFIRM_U1_OVERWRITE) amsPickConfirmU1();
     if (act == 4) spoolmanClearHost();
     // 5 = downgrade confirmed on the OTA screen. Only the flag here; the
     // download runs from appLoop().

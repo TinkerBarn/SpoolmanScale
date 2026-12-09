@@ -5014,6 +5014,69 @@ const char* const STRINGS[][3] = {
   { "Speicher",
     "Storage",
     "Stockage" },  // STR_W_C_STORAGE
+  { "Snapmaker U1", "Snapmaker U1", "Snapmaker U1" },  // STR_W_U1_TAB
+  { "Snapmaker U1", "Snapmaker U1", "Snapmaker U1" },  // STR_W_U1_TITLE
+  { "Direkte Verbindung über Moonraker. Erfordert paxx12 Extended-Firmware, aktiviertes RFID External, Spoolman und SpoolLink. Vor jeder Zuweisung wird der Druckerstatus frisch geprüft; nur bestätigter Standby erlaubt das Senden.",
+    "Direct Moonraker connection. Requires paxx12 Extended Firmware, RFID External enabled, Spoolman and SpoolLink. The printer state is checked immediately before each assignment; sending is allowed only after confirmed standby.",
+    "Connexion directe par Moonraker. Nécessite le firmware étendu paxx12, RFID External activé, Spoolman et SpoolLink. L’état de l’imprimante est vérifié juste avant chaque affectation ; l’envoi n’est autorisé qu’après confirmation de l’état veille." },  // STR_W_U1_HELP
+  { "U1-Unterstützung", "Enable U1 support",
+    "Activer la prise en charge U1" },  // STR_W_U1_ENABLE
+  { "IP-Adresse oder Hostname", "IP address or hostname",
+    "Adresse IP ou nom d’hôte" },  // STR_W_U1_HOST
+  { "Moonraker-Port", "Moonraker port",
+    "Port Moonraker" },  // STR_W_U1_PORT
+  { "Speichern", "Save",
+    "Enregistrer" },  // STR_W_U1_SAVE
+  { "Druckkopfstatus", "Toolhead status",
+    "État des têtes" },  // STR_W_U1_STATUS
+  { "Warte auf Druckerstatus ...", "Waiting for printer status ...",
+    "En attente de l’état de l’imprimante…" },  // STR_W_U1_WAITING
+  { "Spule aus Spoolman", "Spool from Spoolman",
+    "Bobine Spoolman" },  // STR_W_U1_SPOOL
+  { "Spule auswählen", "Choose a spool",
+    "Choisir une bobine" },  // STR_W_U1_PICK
+  { "Druckkopf", "Toolhead",
+    "Tête" },  // STR_W_U1_CHANNEL
+  { "Zuweisen", "Assign",
+    "Affecter" },  // STR_W_U1_ASSIGN
+  { "Unbekannt", "Unknown",
+    "Inconnu" },  // STR_W_U1_UNKNOWN
+  { "U1 nicht erreichbar oder Status ungültig", "U1 offline or status invalid",
+    "U1 inaccessible ou état invalide" },  // STR_W_U1_OFFLINE
+  { "Zuweisung läuft ...", "Assignment in progress ...",
+    "Affectation en cours…" },  // STR_W_U1_BUSY
+  { "Zuweisung bestätigt", "Assignment verified",
+    "Affectation vérifiée" },  // STR_W_U1_DONE
+  { "Filamentzuweisung fehlgeschlagen", "Assignment failed or printer is not in standby",
+    "Échec de l’affectation du filament" },  // STR_W_U1_FAIL
+  { "belegt", "loaded",
+    "chargée" },  // STR_W_U1_LOADED
+  { "Leer", "Empty",
+    "Vide" },  // STR_W_U1_EMPTY
+  { "Spule dem gewählten Druckkopf zuweisen?", "Assign this spool to the selected toolhead?",
+    "Affecter cette bobine à la tête choisie ?" },  // STR_W_U1_CONFIRM
+  { "An U1 senden", "Send to U1",
+    "Envoyer vers U1" },  // STR_W_U1_SEND
+  { "Hersteller, Material oder Filament suchen", "Search brand, material or filament",
+    "Rechercher marque, matériau ou filament" },  // STR_W_U1_SEARCH
+  { "An U1", "To U1",
+    "À U1" },  // STR_U1_ASSIGN
+  { "Die gewählte Spule ist in Spoolman nicht verfügbar.", "The selected spool is unavailable in Spoolman.",
+    "La bobine choisie est indisponible dans Spoolman." },  // STR_U1_SPOOL_UNAVAILABLE
+  { "Zuweisung gesperrt: U1 nicht sicher im Standby.", "Assignment blocked: U1 standby not confirmed.",
+    "Affectation bloquée : veille non confirmée." },  // STR_U1_NOT_STANDBY
+  { "Gesendet. Die U1 hat die Zuweisung nicht bestätigt.", "Sent. The U1 did not confirm the assignment.",
+    "Envoi effectué. Affectation non confirmée." },  // STR_U1_READBACK
+  { "Filament ist bereits geladen. Zuweisung überschreiben?", "Filament is already loaded. Replace its assignment?",
+    "Filament déjà chargé. Remplacer son affectation ?" },  // STR_U1_OVERWRITE
+  { "Gleiche Spule: Einstellungen erneut gesendet.", "Same spool: settings sent again.",
+    "Même bobine : paramètres renvoyés." },  // STR_U1_RESENT
+  { "Der U1 meldet keinen Filamentsensorstatus.", "The U1 did not report the filament sensor state.",
+    "L’U1 n’a pas indiqué l’état du capteur." },  // STR_U1_SENSOR_UNKNOWN
+  { "Der U1 hat die Anfrage abgelehnt oder unerwartet beantwortet. Details im Log.", "U1 rejected the request or returned an unexpected reply. See the log.",
+    "Réponse inattendue ou refus de l’U1. Voir le journal." },  // STR_U1_REJECTED
+  { "U1 und Waage müssen dieselbe Spoolman-Adresse verwenden.", "U1 and scale must use the same Spoolman URL.",
+    "L’U1 et la balance doivent utiliser la même URL Spoolman." },  // STR_U1_INVENTORY_MISMATCH
 };
 
 StringID tagWriteResultString(uint8_t code) {

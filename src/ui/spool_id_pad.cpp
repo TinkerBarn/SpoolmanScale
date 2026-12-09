@@ -9,6 +9,7 @@
 
 #include "app/app_state.h"
 #include "app/id_spool.h"
+#include "services/ams_pick.h"
 #include "hardware/sd_logger.h"
 #include "lang.h"
 #include "services/backend.h"
@@ -47,7 +48,7 @@
 #define SIP_ACTION_H (SIP_BOTTOM_Y - SIP_CANCEL_H - SIP_GAP - SIP_ACTION_Y)
 
 enum SipState : uint8_t { SIP_EDIT, SIP_SEARCHING, SIP_FOUND, SIP_NOT_FOUND, SIP_FAILED };
-enum SipAnswer : uint8_t { SIP_NONE, SIP_ACTION, SIP_NEW, SIP_CANCEL };
+enum SipAnswer : uint8_t { SIP_NONE, SIP_ACTION, SIP_SEND_U1, SIP_NEW, SIP_CANCEL };
 
 // What the pad shows of a spool it found: just enough to recognise it.
 struct SipSpool {
@@ -73,6 +74,7 @@ static int        s_fail_code = 0;     // the code behind SIP_FAILED
 static SipSpool   s_spool;
 static void     (*s_done)(int) = nullptr;
 static void     (*s_on_new)()  = nullptr;
+static bool      s_offer_u1 = false;
 
 bool spoolIdPadOpen() { return s_pad != nullptr; }
 
@@ -209,6 +211,24 @@ static void buildAction(int text_id) {
   lv_obj_add_event_cb(b, [](lv_event_t*) { s_answer = SIP_ACTION; }, LV_EVENT_CLICKED, NULL);
 }
 
+static void buildFoundActions() {
+  if (!s_offer_u1 || !backendU1Active() || s_spool.archived) {
+    buildAction(STR_IDPAD_THIS_SPOOL);
+    return;
+  }
+  const int w = (SIP_COL_W - SIP_GAP) / 2;
+  lv_obj_t* take = padButton(s_col, 0, SIP_ACTION_Y - SIP_TOP_Y, w, SIP_ACTION_H,
+                             UI_COL_ROW, UI_COL_ROW_PRESS_FILL);
+  padLabel(take, LV_SYMBOL_OK, UI_COL_INK, UI_FONT_BODY);
+  uiBtnRole(take, BTN_CONFIRM);
+  lv_obj_add_event_cb(take, [](lv_event_t*) { s_answer = SIP_ACTION; }, LV_EVENT_CLICKED, NULL);
+  lv_obj_t* send = padButton(s_col, w + SIP_GAP, SIP_ACTION_Y - SIP_TOP_Y,
+                             w, SIP_ACTION_H, UI_COL_ACCENT,
+                             uiShade(UI_COL_ACCENT, UI_SHADE_PRESSED));
+  padLabel(send, LV_SYMBOL_UPLOAD " U1", UI_COL_ON_ACCENT, UI_FONT_SMALL);
+  lv_obj_add_event_cb(send, [](lv_event_t*) { s_answer = SIP_SEND_U1; }, LV_EVENT_CLICKED, NULL);
+}
+
 // The same place for a new spool, in the house colour: a button that changes
 // its colour with its meaning is seen to change when the first digit lands.
 static void buildNewAction() {
@@ -239,7 +259,7 @@ static void buildColumn() {
       break;
     case SIP_FOUND:
       buildFoundCard();
-      buildAction(STR_IDPAD_THIS_SPOOL);
+      buildFoundActions();
       break;
     case SIP_NOT_FOUND:
       snprintf(buf, sizeof(buf), T(STR_IDPAD_NOT_FOUND), s_searched_id);
@@ -304,11 +324,12 @@ static void buildCancel() {
   lv_obj_add_event_cb(no, [](lv_event_t*) { s_answer = SIP_CANCEL; }, LV_EVENT_CLICKED, NULL);
 }
 
-void showSpoolIdPad(void (*done)(int spool_id), void (*on_new)()) {
+void showSpoolIdPad(void (*done)(int spool_id), void (*on_new)(), bool offer_u1) {
   logSD("SHOW: SpoolIdPad");
   closeSpoolIdPad();
   s_done = done;
   s_on_new = on_new;
+  s_offer_u1 = offer_u1;
   s_input[0] = '\0';
   s_state = SIP_EDIT;
 
@@ -366,12 +387,16 @@ static void startSearch() {
   s_search_due = true;
 }
 
-static void confirmSpool() {
+static void confirmSpool(bool send_to_u1) {
   const int id = s_spool.id;
+  const bool can_send = send_to_u1 && !s_spool.archived && backendU1Active();
   void (*done)(int) = s_done;
   closeSpoolIdPad();
   logSDf("UI: spool by id %d confirmed", id);
   if (done) done(id);
+  if (can_send && sm_found && sm_id == id && !sm_archived) {
+    amsPickOpenForU1(id, sm_filament_name);
+  }
 }
 
 void spoolIdPadTick() {
@@ -397,8 +422,12 @@ void spoolIdPadTick() {
     return;
   }
   if (answer == SIP_ACTION) {
-    if (s_state == SIP_FOUND) { confirmSpool(); return; }
+    if (s_state == SIP_FOUND) { confirmSpool(false); return; }
     startSearch();
+  }
+  if (answer == SIP_SEND_U1 && s_state == SIP_FOUND) {
+    confirmSpool(true);
+    return;
   }
   // Repainted first and asked on a later pass, so "Searching" is on the
   // panel while the request blocks the loop.
@@ -429,7 +458,7 @@ lv_obj_t* buildSpoolByIdButton(lv_obj_t* bar) {
   // Only opens the pad; the spool is fetched from the loop once confirmed.
   lv_obj_add_event_cb(b, [](lv_event_t*) {
     logSD("UI: Button -> Spool by ID");
-    showSpoolIdPad(idSpoolAdopt, copyTaglessStart);
+    showSpoolIdPad(idSpoolAdopt, copyTaglessStart, true);
   }, LV_EVENT_CLICKED, NULL);
   lv_obj_t* l = lv_label_create(b);
   char buf[48];
