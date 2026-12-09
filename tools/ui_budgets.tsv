@@ -82,13 +82,16 @@ STR_LBL_SCALE_SPOOL_CAP	12	126	NEVER	src/ui/main_screen.cpp:580 caption at x=218
 STR_LBL_TOTAL_CAP	12	68	NEVER	src/ui/main_screen.cpp:608 caption at x=218, value at x=286
 STR_LBL_WO_BAG_CAP	12	68	NEVER	src/ui/main_screen.cpp:622 caption at x=218, value at x=286
 
-# --- main screen action buttons: 202 x 39 px -------------------------------
-# Measured from the source, not assumed: lv_obj_set_size(btn_dried, 202, 39).
-# STR_BTN_WEIGHT gets a smaller budget on purpose - main_screen.cpp:786 appends
-# " (A)" to it when automatic weighing is on, and that suffix measures 26 px.
+# --- main screen action buttons ---------------------------------------------
+# With U1 enabled the footer is 160 / 76 / 160 px (weight / U1 / dried),
+# otherwise the existing two 202 px slots remain. The active U1 weight caption
+# uses font 14; the dry caption stays at font 16. The U1 label uses font 12.
+# In automatic mode weight adds a refresh glyph and two spaces: the longest
+# combined caption is 149 px at font 14 in German, under the 160 px button.
 STR_BTN_MORE_INFO	12	76	NEVER	src/ui/main_screen.cpp:414 84 px button, -8 air
-STR_BTN_WEIGHT	16	168	NEVER	src/ui/main_screen.cpp:786 202 px button, -8 air, -26 for " (A)"
-STR_BTN_DRIED	16	194	NEVER	src/ui/main_screen.cpp:829 202 px button, -8 air
+STR_BTN_WEIGHT	14	152	NEVER	src/ui/main_screen.cpp:816 160 px U1 button, -8 air
+STR_BTN_DRIED	16	152	NEVER	src/ui/main_screen.cpp:867 160 px U1 button, -8 air
+STR_U1_ASSIGN	12	68	NEVER	src/ui/main_screen.cpp U1 footer button, 76 px minus 8 px air
 STR_BTN_LINK	16	194	NEVER	src/ui/main_screen.cpp:868 202 px button, -8 air
 STR_BTN_LOCATION	16	194	NEVER	src/ui/main_screen.cpp:801 202 px button, -8 air
 STR_BTN_COPY_SPOOL	16	194	NEVER	src/ui/main_screen.cpp:878 202 px button, -8 air

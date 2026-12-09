@@ -51,9 +51,16 @@ void amsPickShow();
 // or not the removal question is switched on - the tap is the question.
 void amsPickOpenFor(int spool_id, const char* spool_name);
 
+// Opens the same bay picker for an explicit U1 send action. This bypasses the
+// optional automatic pick-after-weigh setting while retaining its safety checks.
+void amsPickOpenForU1(int spool_id, const char* spool_name);
+
 // Drops a note nobody acted on. Called from appLoop().
 void amsPickTick();
 
 // The Spoolman location an assignment writes for a bay's unit, "X1C AMS 1".
 // Public so taking a spool out can tell this name from one the user chose.
 void amsLocationName(char* out, size_t n, const char* printer, int ams_id);
+
+// Park the confirmation for processing in amsPickTick().
+void amsPickConfirmU1();

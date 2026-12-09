@@ -16,13 +16,15 @@
 #include "hardware/scale.h"
 #include "hardware/scale_state.h"
 #include "hardware/sd_logger.h"
-#include "lang.h"
 #include "services/ams_assign.h"
+#include "services/ams_pick.h"
+#include "services/backend_api.h"
 #include "services/auto_weight_state.h"
 #include "services/spool_temp_rules.h"
 #include "services/tag_write.h"
 #include "services/user_options.h"
 #include "services/wifi_manager.h"
+#include "lang.h"
 #include "ui/confirm_popup.h"
 #include "ui/weight_button.h"
 #include "ui/weight_popup.h"
@@ -861,6 +863,7 @@ void buildUI() {
   lv_obj_set_style_border_color(btn_dried, lv_color_hex(UI_COL_POPUP_BORDER), 0);
   lv_obj_set_style_radius(btn_dried, 8, 0);
   lv_obj_set_style_shadow_width(btn_dried, 0, 0);
+  lv_obj_set_style_pad_all(btn_dried, 0, 0);
   lv_obj_add_event_cb(btn_dried, [](lv_event_t *e) {
     logSD("UI: Button -> Dried (popup)");
     if (!sm_found || sm_id == 0) { btn_dried_cb(nullptr); return; }
@@ -872,6 +875,39 @@ void buildUI() {
   lv_obj_set_style_text_font(lbl_dr, &lv_font_montserrat_ext_16, 0);
   lv_obj_set_style_text_align(lbl_dr, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(lbl_dr, LV_ALIGN_CENTER, 0, 0);
+
+  // Direct U1 action beside weight/drying. It is revealed only for a valid,
+  // active spool by updateLinkButton(); the callback parks the request so the
+  // printer status and slot list are fetched from the app loop.
+  if (g_scale_fitted) {
+    btn_u1_main = lv_btn_create(btn_bar);
+    lv_obj_set_size(btn_u1_main, MainScreenLayout::U1_ASSIGN_BUTTON_W_PX,
+                    MainScreenLayout::FOOTER_BUTTON_H_PX);
+    lv_obj_set_pos(btn_u1_main, MainScreenLayout::U1_ASSIGN_BUTTON_X_PX,
+                   MainScreenLayout::FOOTER_BUTTON_Y_PX);
+    lv_obj_set_style_bg_color(btn_u1_main, lv_color_hex(UI_COL_ACCENT_CHIP), 0);
+    lv_obj_set_style_bg_color(btn_u1_main, lv_color_hex(UI_COL_PRESS_FILL), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(btn_u1_main, 1, 0);
+    lv_obj_set_style_border_color(btn_u1_main, lv_color_hex(UI_COL_LINE), 0);
+    lv_obj_set_style_radius(btn_u1_main, UI_RADIUS_BTN, 0);
+    lv_obj_set_style_shadow_width(btn_u1_main, 0, 0);
+    lv_obj_set_style_pad_all(btn_u1_main, 0, 0);
+    lv_obj_add_flag(btn_u1_main, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(btn_u1_main, [](lv_event_t *e) {
+      (void)e;
+      if (!backendU1Active() || !sm_found || sm_archived || sm_id <= 0) return;
+      u1_main_assign_pending_id = sm_id;
+      u1_main_assign_pending = true;
+    }, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *lbl_u1 = lv_label_create(btn_u1_main);
+    char u1_caption[20];
+    copyT(u1_caption, sizeof(u1_caption), STR_U1_ASSIGN);
+    lv_label_set_text(lbl_u1, u1_caption);
+    lv_obj_set_style_text_color(lbl_u1, lv_color_hex(UI_COL_INK), 0);
+    lv_obj_set_style_text_font(lbl_u1, UI_FONT_CAPTION, 0);
+    lv_obj_set_style_text_align(lbl_u1, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(lbl_u1);
+  }
 
   // "Link spool" button - same slot, initially hidden
   // Link button - 204px, olive-green, matches Update Weight style

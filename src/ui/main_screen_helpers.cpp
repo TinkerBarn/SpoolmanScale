@@ -200,6 +200,38 @@ void updateLinkButton() {
   // one that does rather than testing both.
   lv_obj_t *slot1 = g_scale_fitted ? btn_weight_main : btn_location;
 
+  const bool show_u1_action = g_scale_fitted && btn_u1_main && backendU1Active() &&
+      sm_found && !sm_archived && sm_id > 0 && !lookupPending();
+  if (btn_u1_main) {
+    if (show_u1_action) lv_obj_clear_flag(btn_u1_main, LV_OBJ_FLAG_HIDDEN);
+    else                lv_obj_add_flag(btn_u1_main, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (g_scale_fitted && btn_weight_main && btn_dried) {
+    const lv_coord_t weight_width = show_u1_action
+        ? MainScreenLayout::U1_WEIGHT_BUTTON_W_PX : MainScreenLayout::FULL_BUTTON_W_PX;
+    const lv_coord_t dried_width = show_u1_action
+        ? MainScreenLayout::U1_DRY_BUTTON_W_PX : MainScreenLayout::FULL_BUTTON_W_PX;
+    lv_obj_set_size(btn_weight_main, weight_width, MainScreenLayout::FOOTER_BUTTON_H_PX);
+    lv_obj_set_pos(btn_weight_main,
+                   show_u1_action ? MainScreenLayout::U1_WEIGHT_BUTTON_X_PX
+                                  : MainScreenLayout::FOOTER_BUTTON_X_PX,
+                   MainScreenLayout::FOOTER_BUTTON_Y_PX);
+    lv_obj_set_size(btn_dried, dried_width, MainScreenLayout::FOOTER_BUTTON_H_PX);
+    lv_obj_set_pos(btn_dried, show_u1_action ? MainScreenLayout::U1_DRY_BUTTON_X_PX
+                                             : MainScreenLayout::FULL_DRY_BUTTON_X_PX,
+                   MainScreenLayout::FOOTER_BUTTON_Y_PX);
+    if (btn_u1_main) {
+      lv_obj_set_size(btn_u1_main, MainScreenLayout::U1_ASSIGN_BUTTON_W_PX,
+                      MainScreenLayout::FOOTER_BUTTON_H_PX);
+      lv_obj_set_pos(btn_u1_main, MainScreenLayout::U1_ASSIGN_BUTTON_X_PX,
+                     MainScreenLayout::FOOTER_BUTTON_Y_PX);
+    }
+    if (lbl_weight_main_lbl) {
+      lv_obj_set_style_text_font(lbl_weight_main_lbl,
+          show_u1_action ? UI_FONT_SMALL : UI_FONT_BODY, 0);
+    }
+  }
+
   if (!btn_dried || !btn_link || !slot1 || !btn_copy) return;
 
   // Nothing on screen: the left slot offers a spool by its id, which is the
@@ -271,7 +303,7 @@ void updateAmsAffordance() {
   // on a slow timer and cached in ams_presence. Without the second half the
   // chip appears on every FilaMan and BamBuddy setup, including printers
   // with no AMS on them, and leads to an empty page.
-  const bool has_ams = backendHasAmsView() && amsPresenceHasAms();
+  const bool has_ams = backendU1Active() || (backendHasAmsView() && amsPresenceHasAms());
 
   // The header chip first, and in both modes - it is the only way in on a
   // device that has a load cell. Before layoutHeaderChips() runs, which is

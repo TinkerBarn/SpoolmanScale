@@ -81,6 +81,8 @@ extern bool show_ams_view_scale_pending;
 // window, BamBuddy opens the bay picker - both make requests, so the button
 // only raises this and appLoop() does the rest.
 extern bool ams_main_assign_pending;
+extern bool u1_main_assign_pending;
+extern int u1_main_assign_pending_id;
 // The tag view, from the NFC chip in the header. A flag like the AMS view's,
 // so the card is built on the loop and never inside the chip's callback.
 extern bool show_tag_view_pending;

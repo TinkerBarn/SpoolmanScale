@@ -6,6 +6,20 @@
 #include "services/spool_color.h"
 #include "ui/color_tile_popup.h"
 
+namespace MainScreenLayout {
+constexpr lv_coord_t FOOTER_BUTTON_Y_PX = 8;
+constexpr lv_coord_t FOOTER_BUTTON_H_PX = 39;
+constexpr lv_coord_t FOOTER_BUTTON_X_PX = 8;
+constexpr lv_coord_t FULL_BUTTON_W_PX = 202;
+constexpr lv_coord_t FULL_DRY_BUTTON_X_PX = 218;
+constexpr lv_coord_t U1_WEIGHT_BUTTON_W_PX = 160;
+constexpr lv_coord_t U1_ASSIGN_BUTTON_W_PX = 76;
+constexpr lv_coord_t U1_WEIGHT_BUTTON_X_PX = 8;
+constexpr lv_coord_t U1_ASSIGN_BUTTON_X_PX = 176;
+constexpr lv_coord_t U1_DRY_BUTTON_W_PX = 160;
+constexpr lv_coord_t U1_DRY_BUTTON_X_PX = 260;
+}
+
 void updateLinkButton();
 
 // The status line's resting text while a tag lies on the pad: found, found

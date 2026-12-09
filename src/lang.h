@@ -2286,6 +2286,38 @@ enum StringID {
   STR_W_BAT_LEARN_NOTE,       // Web status battery: BQ27Z746 learns the cell over one full cycle
   STR_W_BAT_RATE_NOTE,        // Web status battery: MAX17048 measures no current
   STR_W_C_STORAGE,            // Web status: card with SD card, flash layout and crash dump
+  STR_W_U1_TAB,
+  STR_W_U1_TITLE,
+  STR_W_U1_HELP,
+  STR_W_U1_ENABLE,
+  STR_W_U1_HOST,
+  STR_W_U1_PORT,
+  STR_W_U1_SAVE,
+  STR_W_U1_STATUS,
+  STR_W_U1_WAITING,
+  STR_W_U1_SPOOL,
+  STR_W_U1_PICK,
+  STR_W_U1_CHANNEL,
+  STR_W_U1_ASSIGN,
+  STR_W_U1_UNKNOWN,
+  STR_W_U1_OFFLINE,
+  STR_W_U1_BUSY,
+  STR_W_U1_DONE,
+  STR_W_U1_FAIL,
+  STR_W_U1_LOADED,
+  STR_W_U1_EMPTY,
+  STR_W_U1_CONFIRM,
+  STR_W_U1_SEND,
+  STR_W_U1_SEARCH,
+  STR_U1_ASSIGN,
+  STR_U1_SPOOL_UNAVAILABLE,
+  STR_U1_NOT_STANDBY,
+  STR_U1_READBACK,
+  STR_U1_OVERWRITE,
+  STR_U1_RESENT,
+  STR_U1_SENSOR_UNKNOWN,
+  STR_U1_REJECTED,
+  STR_U1_INVENTORY_MISMATCH,
   STR_COUNT
 };
 

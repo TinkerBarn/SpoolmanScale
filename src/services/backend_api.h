@@ -474,6 +474,16 @@ int  backendMigrateLastDried(int spool_id, uint32_t timeout_ms);
 // (ams_source.h). Asked before a button is drawn, so the way in is
 // simply absent rather than present and answering with an error.
 bool backendHasAmsView();
+// True when the configured U1 is the active AMS provider.
+bool backendU1Active();
+enum U1AssignResult : int {
+  U1_ASSIGN_REJECTED = -6,
+  U1_ASSIGN_CONFIRM = -9,
+  U1_ASSIGN_SENSOR_UNKNOWN = -10,
+  U1_ASSIGN_INVENTORY_MISMATCH = -11,
+  U1_ASSIGN_RESENT = 201,
+};
+int backendU1AssignSpool(int spool_id, int tray_id, uint32_t& confirmation);
 
 // Whether a spool can be pinned to a bay from here. BamBuddy, and Spoolman
 // through an AMS source. Not FilaMan: it does have an AMS assignment, but no

@@ -11,6 +11,8 @@
 #include "services/server_reach.h"
 #include "services/location_state.h"
 #include "services/user_options.h"
+
+#include "ui/confirm_popup.h"
 #include "ui/ams_view.h"
 #include "ui/info_popup.h"
 #include "ui/more_info_screen.h"
@@ -21,6 +23,7 @@ namespace {
 
 struct Pending {
   bool          active;
+  bool          u1;
   int           spool_id;
   char          name[32];
   unsigned long noted_ms;
@@ -40,6 +43,7 @@ bool amsPickActive() {
 void amsPickNote(int spool_id, const char* spool_name) {
   if (spool_id <= 0) return;
   s_pending.active   = true;
+  s_pending.u1       = backendU1Active();
   s_pending.spool_id = spool_id;
   s_pending.noted_ms = millis();
   s_pending.name[0]  = '\0';
@@ -126,6 +130,46 @@ static int assignFailText(int code) {
   }
 }
 
+static int u1ResultText(int code) {
+  switch (code) {
+    case 200: return STR_W_U1_DONE;
+    case U1_ASSIGN_RESENT: return STR_U1_RESENT;
+    case U1_ASSIGN_REJECTED: return STR_U1_REJECTED;
+    case U1_ASSIGN_INVENTORY_MISMATCH: return STR_U1_INVENTORY_MISMATCH;
+    case U1_ASSIGN_SENSOR_UNKNOWN: return STR_U1_SENSOR_UNKNOWN;
+    case -1:  return STR_W_U1_OFFLINE;
+    case -4:  return STR_U1_SPOOL_UNAVAILABLE;
+    case -5:  return STR_U1_NOT_STANDBY;
+    case -7:
+    case -8:  return STR_U1_READBACK;
+    default:  return STR_W_U1_FAIL;
+  }
+}
+
+namespace {
+struct U1Pick {
+  int spool_id;
+  int tray_id;
+  uint32_t confirmation;
+};
+U1Pick s_u1_pick{};
+bool s_u1_confirmed = false;
+
+void assignU1(U1Pick pick) {
+  const int code = backendU1AssignSpool(pick.spool_id, pick.tray_id, pick.confirmation);
+  if (code == U1_ASSIGN_CONFIRM) {
+    s_u1_pick = pick;
+    showConfirmPopup(T(STR_U1_OVERWRITE), CONFIRM_U1_OVERWRITE);
+    return;
+  }
+  const bool ok = code == 200 || code == U1_ASSIGN_RESENT;
+  showInfoPopup(STR_W_U1_TITLE, u1ResultText(code), ok ? INFO_DONE : INFO_WARN);
+  if (ok) g_loc_popup_shown_for_id = pick.spool_id;
+}
+}
+
+void amsPickConfirmU1() { s_u1_confirmed = true; }
+
 // Runs one pass after the picker closed, never from the tap itself.
 static void onPicked(int ams_id, int tray_id) {
   // The page went away without a tap: back, a backend switch, a navigation
@@ -161,6 +205,17 @@ static void onPicked(int ams_id, int tray_id) {
     return;
   }
 
+  if (s_pending.u1 != backendU1Active()) {
+    amsPickDropPending();
+    showInfoPopup(STR_W_U1_TITLE, STR_U1_NOT_STANDBY, INFO_WARN);
+    return;
+  }
+  if (s_pending.u1) {
+    amsPickDropPending();
+    assignU1({spool_id, tray_id, 0});
+    return;
+  }
+
   // Where it sits now, so the result can say "moved" rather than "assigned"
   // when it was already somewhere. A failure here is not fatal: it only
   // costs the nicer wording.
@@ -192,9 +247,12 @@ static void onPicked(int ams_id, int tray_id) {
 // The page itself, headed with the remembered spool's name.
 static void openPicker() {
   char fmt[48], head[80];
-  copyT(fmt, sizeof(fmt), STR_AMSV_PICK_HEAD);
-  snprintf(head, sizeof(head), fmt,
-           s_pending.name[0] ? s_pending.name : "");
+  if (backendU1Active()) {
+    snprintf(head, sizeof(head), "#%d  %s", s_pending.spool_id, s_pending.name);
+  } else {
+    copyT(fmt, sizeof(fmt), STR_AMSV_PICK_HEAD);
+    snprintf(head, sizeof(head), fmt, s_pending.name);
+  }
   requestAmsView(AMS_VIEW_PICK, onPicked, head);
 }
 
@@ -217,7 +275,20 @@ void amsPickOpenFor(int spool_id, const char* spool_name) {
   openPicker();
 }
 
+void amsPickOpenForU1(int spool_id, const char* spool_name) {
+  if (spool_id <= 0 || !backendU1Active()) return;
+  amsPickNote(spool_id, spool_name);
+  logSDf("AMSPICK: U1 picker opened explicitly for id=%d", spool_id);
+  openPicker();
+}
+
 void amsPickTick() {
+  if (s_u1_confirmed) {
+    s_u1_confirmed = false;
+    const auto pick = s_u1_pick;
+    s_u1_pick = {};
+    if (pick.spool_id > 0) assignU1(pick);
+  }
   if (!s_pending.active) return;
   if (isAmsViewOpen()) return;          // the question is on screen, let it stand
   if (amsPickPendingAgeMs() <= AMS_PICK_MAX_MS) return;
