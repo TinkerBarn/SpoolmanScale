@@ -196,11 +196,15 @@ static void applyBssid() {
     s_bssid_ok = false;
     return;
   }
-  wifiManagerBegin(wifiPreferredSsid(), wifiPreferredPass());
+  char connected_ssid[WIFI_KNOWN_SSID_BYTES];
+  wifiManagerCurrentSsid(connected_ssid, sizeof(connected_ssid));
+  const bool on_preferred = wifiBssidReconnectPreferred(connected_ssid, wifiPreferredSsid());
+  if (on_preferred) wifiManagerBegin(wifiPreferredSsid(), wifiPreferredPass());
   s_bssid_done = true;
   s_bssid_ok = true;
-  logSDf("WiFi BSSID: %s for preferred network %s",
-         s_bssid_request[0] ? s_bssid_request : "automatic AP selection", wifiPreferredSsid());
+  logSDf("WiFi BSSID: saved %s for preferred network %s%s",
+         s_bssid_request[0] ? s_bssid_request : "automatic AP selection", wifiPreferredSsid(),
+         on_preferred ? "; reconnecting" : "; will use it when the preferred network returns");
 }
 
 static void startTry(uint32_t now) {

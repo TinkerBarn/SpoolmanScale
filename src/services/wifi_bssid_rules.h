@@ -8,6 +8,21 @@ constexpr size_t WIFI_BSSID_BYTES = 6;
 constexpr size_t WIFI_BSSID_TEXT_LENGTH = 17;
 constexpr size_t WIFI_BSSID_TEXT_BYTES = WIFI_BSSID_TEXT_LENGTH + 1;
 constexpr size_t WIFI_BSSID_OCTET_TEXT_BYTES = 3;
+constexpr uint32_t WIFI_BSSID_SCAN_TIMEOUT_MS = 15000UL;
+
+inline bool wifiBssidSsidMatches(const char* access_point_ssid, const char* preferred_ssid) {
+  return access_point_ssid && preferred_ssid && preferred_ssid[0] &&
+         strcmp(access_point_ssid, preferred_ssid) == 0;
+}
+
+inline bool wifiBssidReconnectPreferred(const char* connected_ssid,
+                                        const char* preferred_ssid) {
+  return wifiBssidSsidMatches(connected_ssid, preferred_ssid);
+}
+
+inline bool wifiBssidScanExpired(uint32_t now_ms, uint32_t started_ms) {
+  return now_ms - started_ms >= WIFI_BSSID_SCAN_TIMEOUT_MS;
+}
 
 enum WifiBssidScanAction : uint8_t {
   WIFI_BSSID_SCAN_FAILED,

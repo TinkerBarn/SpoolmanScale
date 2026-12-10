@@ -5081,15 +5081,15 @@ const char* const STRINGS[][3] = {
     "Point d'accès Wi-Fi (BSSID)" },  // STR_W_WIFI_BSSID
   { "Automatisch (stärkstes Signal)", "Automatic (strongest signal)",
     "Automatique (signal le plus fort)" },  // STR_W_WIFI_BSSID_AUTO
-  { "Speichern und verbinden", "Save and connect",
-    "Enregistrer et connecter" },  // STR_W_WIFI_BSSID_APPLY
-  { "Wähle einen bestimmten Mesh-Zugangspunkt. Ist er beim Verbindungsstart nicht erreichbar, nutzt die Waage einen anderen Zugangspunkt desselben WLANs. Je näher der RSSI-Wert in dBm an 0 liegt, desto stärker ist das Signal. Scheitert die Verbindung zu einem sichtbaren ausgewählten Zugangspunkt, bleibt der SSID-Rückfall aus.",
-    "Choose one access point in your mesh. If it is not reachable when connecting starts, the scale uses another access point on the same Wi-Fi network. The closer the RSSI value in dBm is to 0, the stronger the signal. If a visible selected access point refuses the connection, the SSID fallback is suppressed.",
-    "Choisissez un point d'accès du réseau maillé. S'il n'est pas joignable au début de la connexion, la balance utilise un autre point d'accès du même réseau Wi-Fi. Plus la valeur RSSI en dBm est proche de 0, plus le signal est fort. Si le point choisi est visible mais que la connexion échoue, elle ne bascule pas immédiatement sans BSSID." },  // STR_W_WIFI_BSSID_HINT
+  { "Zugangspunkt speichern", "Save access point",
+    "Enregistrer le point d'accès" },  // STR_W_WIFI_BSSID_APPLY
+  { "Wähle einen bestimmten Mesh-Zugangspunkt. Ist er beim Verbindungsstart nicht erreichbar, nutzt die Waage einen anderen Zugangspunkt desselben WLANs. Je näher der RSSI-Wert in dBm an 0 liegt, desto stärker ist das Signal. Scheitert die Verbindung zu einem sichtbaren ausgewählten Zugangspunkt, bleibt der SSID-Rückfall aus. Die Auswahl gilt für das bevorzugte WLAN; auf einem Ersatznetz wird sie beim nächsten Wechsel dorthin verwendet.",
+    "Choose one access point in your mesh. If it is not reachable when connecting starts, the scale uses another access point on the same Wi-Fi network. The closer the RSSI value in dBm is to 0, the stronger the signal. If a visible selected access point refuses the connection, the SSID fallback is suppressed. This selection applies to the preferred Wi-Fi; while connected to a fallback network, it takes effect when the scale returns to the preferred one.",
+    "Choisissez un point d'accès du réseau maillé. S'il n'est pas joignable au début de la connexion, la balance utilise un autre point d'accès du même réseau Wi-Fi. Plus la valeur RSSI en dBm est proche de 0, plus le signal est fort. Si le point choisi est visible mais que la connexion échoue, elle ne bascule pas immédiatement sans BSSID. Ce choix concerne le réseau Wi-Fi préféré ; si la balance est connectée à un réseau de secours, il prendra effet lorsqu'elle reviendra au réseau préféré." },  // STR_W_WIFI_BSSID_HINT
   { "Gespeichert, beim letzten Scan nicht gefunden", "Saved, not found in the latest scan",
     "Enregistré, absent du dernier scan" },  // STR_W_WIFI_BSSID_SAVED
-  { "BSSID gespeichert; Verbindung wird hergestellt.", "BSSID saved; connecting.",
-    "BSSID enregistrée ; connexion en cours." },  // STR_W_WIFI_BSSID_SUCCESS
+  { "BSSID gespeichert.", "BSSID saved.",
+    "BSSID enregistrée." },  // STR_W_WIFI_BSSID_SUCCESS
   { "BSSID konnte nicht gespeichert werden. Details stehen im WLAN-Protokoll.",
     "Could not save BSSID. See the Wi-Fi log for details.",
     "Impossible d'enregistrer la BSSID. Consultez les journaux Wi-Fi." },  // STR_W_WIFI_BSSID_ERROR

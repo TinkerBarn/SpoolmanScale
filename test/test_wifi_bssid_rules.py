@@ -25,6 +25,14 @@ int main() {
   assert(wifiBssidScanAction(false, true) == WIFI_BSSID_SCAN_FAILED);
   assert(wifiBssidScanAction(true, true) == WIFI_BSSID_PIN_ACCESS_POINT);
   assert(wifiBssidScanAction(true, false) == WIFI_BSSID_FALLBACK_TO_SSID);
+  assert(wifiBssidSsidMatches("home", "home"));
+  assert(!wifiBssidSsidMatches("guest", "home"));
+  assert(wifiBssidReconnectPreferred("home", "home"));
+  assert(!wifiBssidReconnectPreferred("guest", "home"));
+  assert(!wifiBssidScanExpired(14999, 0));
+  assert(wifiBssidScanExpired(15000, 0));
+  assert(!wifiBssidScanExpired(14898, UINT32_MAX - 100));
+  assert(wifiBssidScanExpired(14899, UINT32_MAX - 100));
   return 0;
 }
 """

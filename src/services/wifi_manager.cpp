@@ -1,6 +1,7 @@
 #include "wifi_manager.h"
 
 #include <WiFi.h>
+#include <esp_wifi.h>
 
 #include "services/device_name.h"
 #include "services/mdns_service.h"
@@ -122,6 +123,7 @@ static void onStaDisconnected(arduino_event_id_t event, arduino_event_info_t inf
 // single word, so no lock either.
 static volatile uint32_t s_got_ip_count = 0;
 static bool s_selection_scan = false;
+static uint32_t s_selection_scan_started_ms = 0;
 static char s_selection_ssid[WIFI_KNOWN_SSID_BYTES] = "";
 static char s_selection_pass[WIFI_KNOWN_PASS_BYTES] = "";
 static uint8_t s_selection_bssid[WIFI_BSSID_BYTES] = {0};
@@ -160,6 +162,15 @@ static void configureStation(bool auto_reconnect) {
 #endif
 }
 
+static void beginPinnedSelection(const char* reason) {
+  logSDf("WiFi BSSID: %s; trying the stored AP without a scan", reason);
+  const wl_status_t status = WiFi.begin(s_selection_ssid, s_selection_pass, 0,
+                                        s_selection_bssid);
+  if (status == WL_CONNECT_FAILED)
+    logSD("WiFi BSSID: direct association request failed to start");
+  memset(s_selection_pass, 0, sizeof(s_selection_pass));
+}
+
 static void onStaGotIp(arduino_event_id_t event, arduino_event_info_t info) {
   (void)event;
   (void)info;
@@ -191,10 +202,12 @@ void wifiManagerBegin(const char* ssid, const char* password,
     if (!wifiManagerIsConnected()) wifiManagerPrepareScan();
     if (WiFi.scanNetworks(true, true) == WIFI_SCAN_RUNNING) {
       s_selection_scan = true;
+      s_selection_scan_started_ms = millis();
       return;
     }
-    logSD("WiFi BSSID: scan did not start; preferred AP fallback suppressed");
-    memset(s_selection_pass, 0, sizeof(s_selection_pass));
+    logSD("WiFi BSSID: scan did not start");
+    s_selection_scan_started_ms = 0;
+    beginPinnedSelection("scan did not start");
     return;
   }
   WiFi.begin(ssid, password, channel, bssid);
@@ -203,8 +216,20 @@ void wifiManagerBegin(const char* ssid, const char* password,
 void wifiManagerTick() {
   if (!s_selection_scan) return;
   const int count = WiFi.scanComplete();
-  if (count == -1) return;
+  if (count == -1) {
+    if (!wifiBssidScanExpired(millis(), s_selection_scan_started_ms)) return;
+    logSD("WiFi BSSID: selection scan timed out");
+    const esp_err_t stop_result = esp_wifi_scan_stop();
+    if (stop_result != ESP_OK)
+      logSDf("WiFi BSSID: could not stop timed-out scan (%d)", (int)stop_result);
+    wifiManagerClearScan();
+    s_selection_scan = false;
+    s_selection_scan_started_ms = 0;
+    beginPinnedSelection("scan timed out");
+    return;
+  }
   s_selection_scan = false;
+  s_selection_scan_started_ms = 0;
   int found = -1;
   for (int i = 0; count >= 0 && i < count; i++) {
     const uint8_t* seen = WiFi.BSSID(i);
@@ -219,7 +244,7 @@ void wifiManagerTick() {
   if (action == WIFI_BSSID_SCAN_FAILED) {
     logSDf("WiFi BSSID: scan failed (%d); fallback suppressed", count);
     WiFi.scanDelete();
-    memset(s_selection_pass, 0, sizeof(s_selection_pass));
+    beginPinnedSelection("scan failed");
     return;
   }
   if (action == WIFI_BSSID_PIN_ACCESS_POINT) {

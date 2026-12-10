@@ -83,6 +83,7 @@ static void addNets(String &j) {
 static void addAccessPoints(String &j) {
   int n = 0;
   const WifiRemoteAccessPoint* aps = wifiRemoteAccessPoints(&n);
+  const char* preferred = wifiPreferredSsid();
   char on[WIFI_KNOWN_SSID_BYTES];
   char current_bssid[WIFI_BSSID_TEXT_BYTES];
   wifiManagerCurrentSsid(on, sizeof(on));
@@ -91,17 +92,18 @@ static void addAccessPoints(String &j) {
   bool current_listed = false;
   j += ",\"aps\":[";
   for (int i = 0; i < n; i++) {
-    if (strcmp(aps[i].ssid, on) != 0) continue;
+    if (!wifiBssidSsidMatches(aps[i].ssid, preferred)) continue;
     if (!first) j += ',';
     first = false;
-    if (strcmp(aps[i].bssid, current_bssid) == 0) current_listed = true;
+    if (strcmp(on, preferred) == 0 && strcmp(aps[i].bssid, current_bssid) == 0)
+      current_listed = true;
     j += "{\"s\":\"" + jsonEsc(aps[i].ssid) + "\"";
     j += ",\"b\":\"" + String(aps[i].bssid) + "\"";
     j += ",\"r\":" + String(aps[i].rssi) + ",\"ch\":" + String(aps[i].channel) + "}";
   }
-  if (on[0] && current_bssid[0] && !current_listed) {
+  if (strcmp(on, preferred) == 0 && current_bssid[0] && !current_listed) {
     if (!first) j += ',';
-    j += "{\"s\":\"" + jsonEsc(on) + "\"";
+    j += "{\"s\":\"" + jsonEsc(preferred) + "\"";
     j += ",\"b\":\"" + String(current_bssid) + "\"";
     j += ",\"r\":" + String(wifiManagerRSSI());
     j += ",\"ch\":" + String(wifiManagerCurrentChannel()) + "}";
@@ -115,6 +117,7 @@ static String stateJson() {
   String j;
   j.reserve(WIFI_STATE_JSON_RESERVE_BYTES);
   j = "{\"on\":\"" + jsonEsc(on) + "\"";
+  j += ",\"pref\":\"" + jsonEsc(wifiPreferredSsid()) + "\"";
   if (on[0]) {
     char link_bssid[WIFI_BSSID_TEXT_BYTES];
     wifiManagerCurrentBssid(link_bssid, sizeof(link_bssid));
@@ -268,7 +271,7 @@ static const char WF_JS[] PROGMEM =
   "function wfScan(){post('/api/wifi/scan','').then(r=>{"
   "if(r.json){wfSet(r.json);wfScanPoll();}else flash('wf-m',r.text||WS.err,true);});}"
   "function wfBssidSet(d){const el=$('wf-bssid');if(!el)return;"
-  "const previous=el.value||'';const aps=(d.aps||[]).filter(a=>a.s===d.on);"
+  "const previous=el.value||'';const aps=(d.aps||[]).filter(a=>a.s===d.pref);"
   "const missing=d.bssid&&!aps.some(a=>a.b===d.bssid);"
   "el.innerHTML='<option value=\"\">'+wfE(WFT.auto)+'</option>'+(missing?'<option value=\"'+"
   "wfE(d.bssid)+'\">'+wfE(WFT.bmissing+' · '+d.bssid)+'</option>':'')+aps.map(a=>'<option value=\"'+"

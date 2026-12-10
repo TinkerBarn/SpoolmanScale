@@ -97,7 +97,11 @@ An SSID is the name of a Wi-Fi network; a BSSID is the unique address of one rou
 
 This is useful when the scale stays near a particular router or mesh node and should use that device consistently. Keep automatic selection when the scale moves around, there is only one access point, or the mesh already steers clients reliably. With automatic selection, the scale continues to choose the strongest reachable access point.
 
+The selector always lists access points for the preferred Wi-Fi network, including while the scale is temporarily connected to a fallback network. Saving a selection while on a fallback does not interrupt that connection; the selection takes effect when the scale returns to its preferred network. Saving while already on the preferred network starts a new association attempt.
+
 Before connecting with a saved BSSID, the scale scans for that access point. If it is not visible, it connects through another reachable access point using the same SSID. If the selected BSSID is visible but its connection attempt fails, it does not immediately switch to an unpinned SSID connection. This follows U1-Argus-Remote-RFID. Selecting another preferred Wi-Fi network clears the BSSID setting, and automatic roaming will not move the scale away from a pinned access point.
+
+If the scan cannot start, fails, or times out, the scale attempts the saved BSSID directly. It does not connect through an unpinned access point; the normal reconnect loop can retry the pinned association.
 
 ## WLAN-Zugangspunkt wählen (BSSID)
 
@@ -106,6 +110,10 @@ Die SSID ist der Name eines WLANs. Die BSSID ist die eindeutige Adresse eines ei
 Das ist sinnvoll, wenn die Waage dauerhaft nahe an einem bestimmten Router oder Mesh-Knoten steht und immer diesen verwenden soll. Bei einer bewegten Waage, nur einem Zugangspunkt oder einem zuverlässig steuernden Mesh bleibt die automatische Auswahl passend. Dabei verbindet sich die Waage weiterhin mit dem stärksten erreichbaren Zugangspunkt.
 
 Vor einer Verbindung sucht die Waage nach der gespeicherten BSSID. Ist dieser Zugangspunkt nicht sichtbar, verbindet sie sich über einen anderen erreichbaren Zugangspunkt derselben SSID. Ist die ausgewählte BSSID sichtbar, aber der Verbindungsversuch scheitert, wechselt die Waage nicht sofort zu einer ungebundenen SSID-Verbindung. Das entspricht U1-Argus-Remote-RFID. Beim Wechsel auf ein anderes bevorzugtes WLAN wird die BSSID-Einstellung gelöscht. Automatisches Roaming wechselt nicht von einer festgelegten BSSID weg.
+
+Kann der Scan nicht starten, schlägt er fehl oder läuft in ein Zeitlimit, versucht die Waage direkt die gespeicherte BSSID. Sie wechselt nicht zu einem ungebundenen Zugangspunkt; die normale Wiederverbindung kann den Versuch mit dieser BSSID wiederholen.
+
+Die Auswahl zeigt immer die Zugangspunkte des bevorzugten WLANs, auch wenn die Waage vorübergehend mit einem Ersatznetz verbunden ist. Beim Speichern im Ersatznetz bleibt diese Verbindung bestehen; die Auswahl wird beim nächsten Wechsel zum bevorzugten WLAN verwendet. Ist die Waage bereits im bevorzugten Netz, startet sie den Verbindungsversuch neu.
 
 ---
 
