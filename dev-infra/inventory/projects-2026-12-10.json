@@ -1,0 +1,235 @@
+[
+  {
+    "name": "SpoolmanScale",
+    "path": "/Users/otmarspottel/.codex/worktrees/snapmaker-u1/SpoolmanScale",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/.codex/worktrees/snapmaker-u1/SpoolmanScale",
+    "branch": "codex/snapmaker-u1",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/SpoolmanScale.git",
+      "upstream": "https://github.com/Niko11111/SpoolmanScale.git"
+    },
+    "dirty_entries": 0,
+    "framework_markers": [
+      "PlatformIO"
+    ],
+    "lockfiles": [
+      "dependencies.lock"
+    ],
+    "project_local_environments": {
+      "platformio_build": "/Users/otmarspottel/.codex/worktrees/snapmaker-u1/SpoolmanScale/.pio"
+    },
+    "bytes": 1260165547
+  },
+  {
+    "name": "SpoolmanScale",
+    "path": "/Users/otmarspottel/.codex/worktrees/wifi-bssid-selection/SpoolmanScale",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/.codex/worktrees/wifi-bssid-selection/SpoolmanScale",
+    "branch": "feature/wifi-bssid-selection",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/SpoolmanScale.git",
+      "upstream": "https://github.com/Niko11111/SpoolmanScale.git"
+    },
+    "dirty_entries": 0,
+    "framework_markers": [
+      "PlatformIO"
+    ],
+    "lockfiles": [
+      "dependencies.lock"
+    ],
+    "project_local_environments": {
+      "platformio_build": "/Users/otmarspottel/.codex/worktrees/wifi-bssid-selection/SpoolmanScale/.pio"
+    },
+    "bytes": 1226330436
+  },
+  {
+    "name": "analysiere-diese-repo-und-berlege-ob",
+    "path": "/Users/otmarspottel/Documents/Codex/2026-06-04/analysiere-diese-repo-und-berlege-ob",
+    "exists": true,
+    "git_root": null,
+    "branch": "",
+    "remotes": {},
+    "dirty_entries": 0,
+    "framework_markers": [],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 0
+  },
+  {
+    "name": "Docotolib Bot",
+    "path": "/Users/otmarspottel/Documents/Docotolib Bot",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/Docotolib Bot",
+    "branch": "main",
+    "remotes": {
+      "origin": "https://github.com/seh-len/doctolib"
+    },
+    "dirty_entries": 6,
+    "framework_markers": [],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 28402490
+  },
+  {
+    "name": "BoxRFID",
+    "path": "/Users/otmarspottel/Documents/GitHub/BoxRFID",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/BoxRFID",
+    "branch": "main",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/BoxRFID.git"
+    },
+    "dirty_entries": 0,
+    "framework_markers": [
+      "Node.js"
+    ],
+    "lockfiles": [
+      "package-lock.json"
+    ],
+    "project_local_environments": {},
+    "bytes": 32820509
+  },
+  {
+    "name": "BoxRFID-Touch",
+    "path": "/Users/otmarspottel/Documents/GitHub/BoxRFID-Touch",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/BoxRFID-Touch",
+    "branch": "codex/spoolman-touch-v5-1-0",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/BoxRFID-Touch.git"
+    },
+    "dirty_entries": 1,
+    "framework_markers": [
+      "Arduino"
+    ],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 1772040844
+  },
+  {
+    "name": "Snapmaker-U1-improvements",
+    "path": "/Users/otmarspottel/Documents/GitHub/Snapmaker-U1-improvements",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/Snapmaker-U1-improvements",
+    "branch": "main",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/Snapmaker-U1-improvements.git"
+    },
+    "dirty_entries": 1,
+    "framework_markers": [],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 3061650
+  },
+  {
+    "name": "SpoolmanScale",
+    "path": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale",
+    "branch": "private/u1-bssid-integration",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/SpoolmanScale.git",
+      "upstream": "https://github.com/Niko11111/SpoolmanScale.git"
+    },
+    "dirty_entries": 0,
+    "framework_markers": [
+      "PlatformIO"
+    ],
+    "lockfiles": [
+      "dependencies.lock"
+    ],
+    "project_local_environments": {
+      "platformio_build": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale/.pio"
+    },
+    "bytes": 2343663101
+  },
+  {
+    "name": "qidi-tag-write",
+    "path": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale/worktrees/qidi-tag-write",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale/worktrees/qidi-tag-write",
+    "branch": "codex/qidi-tag-write",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/SpoolmanScale.git",
+      "upstream": "https://github.com/Niko11111/SpoolmanScale.git"
+    },
+    "dirty_entries": 26,
+    "framework_markers": [
+      "PlatformIO"
+    ],
+    "lockfiles": [
+      "dependencies.lock"
+    ],
+    "project_local_environments": {
+      "platformio_build": "/Users/otmarspottel/Documents/GitHub/SpoolmanScale/worktrees/qidi-tag-write/.pio"
+    },
+    "bytes": 1206185070
+  },
+  {
+    "name": "U1-Argus-Remote-RFID",
+    "path": "/Users/otmarspottel/Documents/GitHub/U1-Argus-Remote-RFID",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/U1-Argus-Remote-RFID",
+    "branch": "main",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/U1-Argus-Remote-RFID.git"
+    },
+    "dirty_entries": 0,
+    "framework_markers": [
+      "PlatformIO",
+      "Arduino"
+    ],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 1497268064
+  },
+  {
+    "name": "layerling",
+    "path": "/Users/otmarspottel/Documents/GitHub/layerling",
+    "exists": true,
+    "git_root": "/Users/otmarspottel/Documents/GitHub/layerling",
+    "branch": "feature/codex-ai-assistant",
+    "remotes": {
+      "origin": "https://github.com/TinkerBarn/layerling.git",
+      "upstream": "https://github.com/henmedia/layerling.git"
+    },
+    "dirty_entries": 24,
+    "framework_markers": [
+      "Node.js"
+    ],
+    "lockfiles": [
+      "package-lock.json"
+    ],
+    "project_local_environments": {
+      "node_modules": "/Users/otmarspottel/Documents/GitHub/layerling/node_modules"
+    },
+    "bytes": 1701773011
+  },
+  {
+    "name": "K40 Whisperer Mac",
+    "path": "/Users/otmarspottel/Documents/K40 Whisperer Mac",
+    "exists": false,
+    "git_root": null,
+    "branch": "",
+    "remotes": {},
+    "dirty_entries": 0,
+    "framework_markers": [],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 0
+  },
+  {
+    "name": "Resinator3D",
+    "path": "/Users/otmarspottel/Documents/Resinator3D",
+    "exists": true,
+    "git_root": null,
+    "branch": "",
+    "remotes": {},
+    "dirty_entries": 0,
+    "framework_markers": [],
+    "lockfiles": [],
+    "project_local_environments": {},
+    "bytes": 75644475
+  }
+]

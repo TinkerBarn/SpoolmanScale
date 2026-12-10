@@ -1,5 +1,21 @@
 # Rules for coding agents
 
+## Scope and governance
+
+These contribution rules apply when preparing a contribution for the official
+upstream repository (`upstream`, currently `Niko11111/SpoolmanScale`). They do
+not govern work in the maintainer's own fork (`origin`, currently
+`TinkerBarn/SpoolmanScale`), local feature branches, private integrations, or
+local development infrastructure. An explicit task from the fork maintainer
+authorizes work in those areas; no upstream issue or approval is needed.
+
+Keep upstream contribution requirements intact for any later upstream PR.
+Before proposing publication, compare the actual Git remotes and branch base,
+and ensure private integrations and local governance changes are excluded.
+This exception applies only to repositories maintained by the user; follow
+each other repository's own instructions unless its maintainer authorizes
+otherwise.
+
 This file is for AI coding agents working on SpoolmanScale. People start with
 [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md), which points here.
 
@@ -12,11 +28,13 @@ device.
 ## Before you write code
 
 1. Read the code you are about to change, and every caller of it.
-2. **Small fix:** go ahead. **Anything bigger** (a feature, a new screen, NFC,
-   the scale, a backend): the person you work for opens an issue first and
-   waits for a short OK. Work is often already under way on `dev`.
-3. Work on a fresh `dev`. One topic per change; never reformat or revert code
-   the topic does not need.
+2. **Small fix:** go ahead. For work intended for the official upstream,
+   follow its issue and maintainer approval process before a larger change.
+   For the maintainer's own fork, private branches and local infrastructure,
+   the explicit task is authorization; no issue or extra approval is needed.
+3. Keep each change focused; never reformat or revert code the topic does not
+   need. For a proposed upstream contribution, start from a fresh upstream
+   `dev` branch. Local fork branches may use the base requested by their owner.
 4. Do not bump the version. The maintainer does that when the change lands.
 
 ## Think beyond your own setup

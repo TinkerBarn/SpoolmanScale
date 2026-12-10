@@ -56,3 +56,5 @@ images/images_not_for_github/
 !AGENTS.md
 !index.html
 !.gitignore
+!dev-infra/
+!dev-infra/**

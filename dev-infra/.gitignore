@@ -1,0 +1,4 @@
+backups/
+logs/*.log
+__pycache__/
+.DS_Store
