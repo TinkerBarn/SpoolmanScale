@@ -12,6 +12,7 @@ def copy_release_files(source, target, env):
 
     # Versionsnummer aus main.cpp/app_config.h lesen
     version = "unknown"
+    private_build = False
     for version_file in ["app_config.h", "main.cpp"]:
         path = os.path.join(src_dir, version_file)
         if not os.path.exists(path):
@@ -21,7 +22,8 @@ def copy_release_files(source, target, env):
                 m = re.search(r'#define FW_VERSION\s+"([^"]+)"', line)
                 if m:
                     version = m.group(1)
-                    break
+                if re.search(r"#define FW_PRIVATE_BUILD\s+1\b", line):
+                    private_build = True
         if version != "unknown":
             break
 
@@ -50,6 +52,16 @@ def copy_release_files(source, target, env):
             print(f"copy_release: -> webflasher/{dst_name}")
         else:
             print(f"copy_release: WARNING {src_name} not found at {src}")
+
+    # The local web flasher uses this fixed ESP-IDF boot stub. Keep a complete
+    # install set beside the versioned manifest rather than relying on a
+    # possibly unrelated file under the repository's public webflasher path.
+    boot_app0 = os.path.join(project_dir, "webflasher", "boot_app0.bin")
+    if os.path.exists(boot_app0):
+        shutil.copy2(boot_app0, os.path.join(webflasher_dir, "boot_app0.bin"))
+        print("copy_release: -> webflasher/boot_app0.bin")
+    else:
+        print(f"copy_release: WARNING {boot_app0} not found")
 
     firmware_bin = os.path.join(build_dir, "firmware.bin")
 
@@ -88,9 +100,14 @@ def copy_release_files(source, target, env):
         with open(manifest_path, "r") as f:
             manifest = json.load(f)
         manifest["version"] = version
-        with open(manifest_path, "w") as f:
-            json.dump(manifest, f, indent=2)
+        if not private_build:
+            with open(manifest_path, "w") as f:
+                json.dump(manifest, f, indent=2)
+        else:
+            print("copy_release: private build; leaving the public manifest unchanged")
         shutil.copy2(manifest_path, os.path.join(release_base, "manifest.json"))
+        with open(os.path.join(release_base, "manifest.json"), "w") as f:
+            json.dump(manifest, f, indent=2)
         print(f"copy_release: manifest.json version -> {version}")
 
     print(f"copy_release: done -> releases/{version}/")

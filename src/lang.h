@@ -2318,6 +2318,14 @@ enum StringID {
   STR_U1_SENSOR_UNKNOWN,
   STR_U1_REJECTED,
   STR_U1_INVENTORY_MISMATCH,
+  STR_W_WIFI_BSSID,          // Web settings: preferred access point selector
+  STR_W_WIFI_BSSID_AUTO,     // Web settings: let WiFi choose the strongest AP
+  STR_W_WIFI_BSSID_APPLY,    // Web settings: save the AP and connect
+  STR_W_WIFI_BSSID_HINT,     // Web settings: what pinning an AP does, and when fallback applies
+  STR_W_WIFI_BSSID_SAVED,    // Web settings: saved AP is not present in the latest scan
+  STR_W_WIFI_BSSID_SUCCESS,  // Web settings: BSSID saved and connection attempt started
+  STR_W_WIFI_BSSID_ERROR,    // Web settings: BSSID could not be saved or was no longer visible
+  STR_W_WIFI_BSSID_GONE,     // Web settings: selected AP disappeared; ask for a new scan
   STR_COUNT
 };
 

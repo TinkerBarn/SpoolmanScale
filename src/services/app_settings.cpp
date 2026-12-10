@@ -29,6 +29,7 @@
 #include "hardware/sd_logger.h"
 #include "hardware/sound.h"
 
+static char s_wifi_bssid[18] = "";
 
 void loadPrefs() {
   String ssid = prefsGetString("wifi_ssid", cfg_wifi_ssid);
@@ -38,6 +39,11 @@ void loadPrefs() {
   cfg_wifi_ssid[sizeof(cfg_wifi_ssid)-1] = '\0';
   strncpy(cfg_wifi_password, pass.c_str(), sizeof(cfg_wifi_password) - 1);
   cfg_wifi_password[sizeof(cfg_wifi_password)-1] = '\0';
+  String bssid = prefsGetString("wifi_bssid", "");
+  uint8_t bssid_bytes[6];
+  if (wifiManagerParseBssid(bssid.c_str(), bssid_bytes))
+    wifiManagerBssidStr(bssid_bytes, s_wifi_bssid, sizeof(s_wifi_bssid));
+  else s_wifi_bssid[0] = '\0';
   strncpy(cfg_spoolman_ip, ip.c_str(), sizeof(cfg_spoolman_ip) - 1);
   cfg_spoolman_ip[sizeof(cfg_spoolman_ip)-1] = '\0';
   backendComposeBase(cfg_spoolman_base, sizeof(cfg_spoolman_base), cfg_spoolman_ip);
@@ -165,7 +171,11 @@ void loadPrefs() {
       !TAG_FMT_IS_NDEF(g_tagwrite_fmt))
     g_tagwrite_fmt = TAG_FMT_OPENSPOOL;
   gh_prerelease = prefsGetBool("gh_prerelease", false);
+#if FW_PRIVATE_BUILD
+  g_upd_autocheck = false;
+#else
   g_upd_autocheck = prefsGetBool("upd_check", true);
+#endif
   g_upd_last_epoch = prefsGetUInt("upd_last", 0);
 
   g_dry_mode = prefsGetUChar("dry_mode", 0);
@@ -191,6 +201,7 @@ void loadPrefs() {
 }
 
 void saveWifiCredentials(const char* ssid, const char* pass) {
+  const bool changed_ssid = strcmp(wifiPreferredSsid(), ssid) != 0;
   strncpy(cfg_wifi_ssid, ssid, sizeof(cfg_wifi_ssid) - 1);
   cfg_wifi_ssid[sizeof(cfg_wifi_ssid)-1] = '\0';
   strncpy(cfg_wifi_password, pass, sizeof(cfg_wifi_password) - 1);
@@ -198,8 +209,22 @@ void saveWifiCredentials(const char* ssid, const char* pass) {
   prefsPutString("wifi_ssid", ssid);
   prefsPutString("wifi_pass", pass);
   wifiKnownSetPreferred(ssid, pass);
+  if (changed_ssid) saveWifiBssid("");
   Serial.printf("WiFi saved: SSID=%s\n", ssid);
 }
+
+bool saveWifiBssid(const char* bssid) {
+  if (!bssid) return false;
+  uint8_t bytes[6];
+  if (bssid[0] && !wifiManagerParseBssid(bssid, bytes)) return false;
+  char normalized[18] = "";
+  if (bssid[0]) wifiManagerBssidStr(bytes, normalized, sizeof(normalized));
+  if (!prefsPutString("wifi_bssid", normalized)) return false;
+  snprintf(s_wifi_bssid, sizeof(s_wifi_bssid), "%s", normalized);
+  return true;
+}
+
+const char* wifiBssidPreference() { return s_wifi_bssid; }
 
 bool preferConnectedNetwork(const char* ssid) {
   char on[WIFI_KNOWN_SSID_BYTES];

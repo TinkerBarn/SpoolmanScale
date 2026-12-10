@@ -5,6 +5,8 @@
 #include <string.h>
 
 #include "hardware/sd_logger.h"
+#include "services/app_settings.h"
+#include "services/wifi_known.h"
 #include "services/wifi_manager.h"
 
 // Overridable from a build flag, so a test does not have to wait half an hour
@@ -125,6 +127,11 @@ static void evaluateScan(int n, bool quiet, const char* ssid, const char* passwo
 
 void wifiRoamTick(bool quiet, const char* ssid, const char* password) {
   if (!ssid || !ssid[0]) return;
+  if (wifiBssidPreference()[0] && strcmp(ssid, wifiPreferredSsid()) == 0) {
+    s_state = RS_IDLE;
+    s_weak = false;
+    return;
+  }
   const uint32_t now = millis();
 
   if (s_state == RS_SWITCHING) {

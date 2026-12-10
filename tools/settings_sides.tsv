@@ -195,6 +195,7 @@ web_pass	device	ui/web_screen.cpp:webSetPassword	-	the web gates open only at th
 whole_gram	both	registry	registry
 wifi_pass	both	ui/wifi_pass_screen.cpp:wifiSetupSubmitPassword	web/pages/page_config_wifi.cpp:/api/wifi/try
 wifi_ssid	both	ui/wifi_setup_screen.cpp:wifiSetupConnectWith	web/pages/page_config_wifi.cpp:/api/wifi/try
+wifi_bssid	web	-	web/pages/page_config_wifi.cpp:/api/wifi/bssid	browser selects the preferred AP; touch setup still honors a saved choice
 wk_*	both	ui/wifi_saved_screen.cpp:wifiKnownForgetSsid	web/pages/page_config_wifi.cpp:wifiKnownForgetSsid
 wk_n	internal	-	-	how many networks are remembered, kept with the list
 zero_offset	device	ui/factor_screen.cpp:saveTareOffset	-	set while calibrating

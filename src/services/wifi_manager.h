@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 #include <stdint.h>
+#include "services/wifi_bssid_rules.h"
 
 void wifiManagerPrepareScan();
 int wifiManagerScanNetworks();
@@ -37,12 +38,17 @@ int wifiManagerReadSorted(int n, WifiScanEntry *out, int max);
 bool wifiManagerStartAp(const char* ssid, const char* password, IPAddress ip, IPAddress netmask);
 void wifiManagerStopAp();
 
-// Starts the association and returns at once; the link comes up later.
-// Scans every channel and joins the strongest access point on the SSID.
-// With a bssid (and its channel) it joins that one access point instead:
-// the roaming check in services/wifi_roam.h, and nothing else.
+// Starts association and returns at once; the link comes up later. A saved
+// BSSID on the preferred SSID is scanned first. If visible, that AP is
+// selected and driver auto-reconnect is disabled so app-level retries repeat
+// this choice. If absent, the same-SSID fallback is used. An explicit BSSID
+// and channel select that AP, as used by wifi_roam.
 void wifiManagerBegin(const char* ssid, const char* password,
                       int32_t channel = 0, const uint8_t* bssid = nullptr);
+// Polls the non-blocking scan used to honor a saved preferred BSSID.
+void wifiManagerTick();
+bool wifiManagerSelectionPending();
+bool wifiManagerParseBssid(const char* text, uint8_t out[WIFI_BSSID_BYTES]);
 // The reason code of the last lost or refused association, 0 before any.
 // 200 is the access point gone quiet (beacon timeout), 201 none found.
 uint8_t wifiManagerLastDisconnectReason();
@@ -76,6 +82,8 @@ IPAddress wifiManagerLocalIP();
 IPAddress wifiManagerGatewayIP();
 IPAddress wifiManagerDNSIP();
 int wifiManagerRSSI();
+void wifiManagerCurrentBssid(char* out, size_t len);
+int wifiManagerCurrentChannel();
 // The network the station is on, "" while it is on none. Not cfg_wifi_ssid:
 // during a switch the two differ.
 void wifiManagerCurrentSsid(char* out, size_t len);

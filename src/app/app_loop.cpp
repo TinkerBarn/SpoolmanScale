@@ -693,6 +693,7 @@ void appLoop() {
   perfSection("portal");
   setupPortalTick();
   perfSection("wifi");
+  wifiManagerTick();
   handleWifiReconnect();
   // Not beside a scan of the network switching: both read the same results.
   if (!wifiFallbackBusy()) wifiRoamTick(wifiRoamQuiet(), cfg_wifi_ssid, cfg_wifi_password);

@@ -199,6 +199,9 @@ void updateCheckTask(void* arg) {
 }
 
 void maybeStartCheck() {
+#if FW_PRIVATE_BUILD
+  return;
+#endif
   if (!s_scheduled) return;
   if (!g_upd_autocheck) return;
   if (!wifi_ok) return;
@@ -252,6 +255,9 @@ bool updateCheckBusy() { return s_task_running; }
 // network. Comparing rather than trusting a stored flag means it corrects
 // itself: once FW_VERSION has caught up, the badge stays off on its own.
 void updateCheckRestoreBadge() {
+#if FW_PRIVATE_BUILD
+  return;
+#endif
   String stored_s = prefsGetString("upd_ver", "");
   const char* stored = stored_s.c_str();
   if (stored[0] == '\0') return;
@@ -273,11 +279,20 @@ void updateCheckRestoreBadge() {
 }
 
 void updateCheckScheduleFirstRun() {
+#if FW_PRIVATE_BUILD
+  s_scheduled = false;
+  return;
+#endif
   s_due_ms = millis() + FIRST_RUN_DELAY_MS + (esp_random() % FIRST_RUN_JITTER_MS);
   s_scheduled = true;
 }
 
 void updateCheckScheduleIn(unsigned long delay_ms) {
+#if FW_PRIVATE_BUILD
+  (void)delay_ms;
+  s_scheduled = false;
+  return;
+#endif
   s_due_ms = millis() + delay_ms;
   s_scheduled = true;
 }

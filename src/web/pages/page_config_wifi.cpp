@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WebServer.h>
+#include <WiFi.h>
 #include <string.h>
 
 #include "app_config.h"
@@ -26,6 +27,8 @@
 #define WF_POLL_MS        2000
 #define WF_GET_TIMEOUT_MS 3000
 #define WF_GONE_MS        (WIFI_TRY_GIVE_UP_MS + 15000UL)
+constexpr size_t WIFI_STATE_JSON_RESERVE_BYTES = 7000;
+constexpr size_t WIFI_CARD_RESERVE_BYTES = 9000;
 
 static const char* scanWord(WifiRemoteScan s) {
   switch (s) {
@@ -77,18 +80,63 @@ static void addNets(String &j) {
   j += ']';
 }
 
+static void addAccessPoints(String &j) {
+  int n = 0;
+  const WifiRemoteAccessPoint* aps = wifiRemoteAccessPoints(&n);
+  char on[WIFI_KNOWN_SSID_BYTES];
+  char current_bssid[WIFI_BSSID_TEXT_BYTES];
+  wifiManagerCurrentSsid(on, sizeof(on));
+  wifiManagerCurrentBssid(current_bssid, sizeof(current_bssid));
+  bool first = true;
+  bool current_listed = false;
+  j += ",\"aps\":[";
+  for (int i = 0; i < n; i++) {
+    if (strcmp(aps[i].ssid, on) != 0) continue;
+    if (!first) j += ',';
+    first = false;
+    if (strcmp(aps[i].bssid, current_bssid) == 0) current_listed = true;
+    j += "{\"s\":\"" + jsonEsc(aps[i].ssid) + "\"";
+    j += ",\"b\":\"" + String(aps[i].bssid) + "\"";
+    j += ",\"r\":" + String(aps[i].rssi) + ",\"ch\":" + String(aps[i].channel) + "}";
+  }
+  if (on[0] && current_bssid[0] && !current_listed) {
+    if (!first) j += ',';
+    j += "{\"s\":\"" + jsonEsc(on) + "\"";
+    j += ",\"b\":\"" + String(current_bssid) + "\"";
+    j += ",\"r\":" + String(wifiManagerRSSI());
+    j += ",\"ch\":" + String(wifiManagerCurrentChannel()) + "}";
+  }
+  j += ']';
+}
+
 static String stateJson() {
   char on[WIFI_KNOWN_SSID_BYTES];
   wifiManagerCurrentSsid(on, sizeof(on));
-  String j = "{\"on\":\"" + jsonEsc(on) + "\"";
+  String j;
+  j.reserve(WIFI_STATE_JSON_RESERVE_BYTES);
+  j = "{\"on\":\"" + jsonEsc(on) + "\"";
   if (on[0]) {
+    char link_bssid[WIFI_BSSID_TEXT_BYTES];
+    wifiManagerCurrentBssid(link_bssid, sizeof(link_bssid));
     j += ",\"rssi\":" + String(wifiManagerRSSI());
+    j += ",\"channel\":" + String(wifiManagerCurrentChannel());
+    j += ",\"linkBssid\":\"" + String(link_bssid) + "\"";
     j += ",\"ip\":\"" + wifiManagerLocalIP().toString() + "\"";
   }
   // The name the scale keeps on any network, where it has one.
   if (deviceDomain()[0] || mdnsRunning()) j += ",\"url\":\"" + jsonEsc(deviceFqdn()) + "\"";
   addKnown(j, on);
   addNets(j);
+  addAccessPoints(j);
+  j += ",\"scanId\":" + String(wifiRemoteScanGeneration());
+  j += ",\"bssid\":\"";
+  j += jsonEsc(wifiRemoteBssidPending() ? wifiRemotePendingBssid() : wifiBssidPreference());
+  j += "\",\"bssidPending\":";
+  j += jsBool(wifiRemoteBssidPending());
+  j += ",\"bssidDone\":";
+  j += jsBool(wifiRemoteBssidDone());
+  j += ",\"bssidOk\":";
+  j += jsBool(wifiRemoteBssidOk());
   j += ",\"try\":\"" + String(tryWord(wifiRemoteTryState())) + "\"";
   j += ",\"trySsid\":\"" + jsonEsc(wifiRemoteTrySsid()) + "\"";
   j += ",\"tryFrom\":\"" + jsonEsc(wifiRemoteTryFrom()) + "\"}";
@@ -123,8 +171,11 @@ static String wordsJs() {
   addWord(h, "trying", STR_W_WIFI_TRYING);    addWord(h, "awayn", STR_W_WIFI_AWAY_NAME);
   addWord(h, "awaym", STR_W_WIFI_AWAY_MENU);  addWord(h, "up", STR_W_WIFI_UP);
   addWord(h, "fail", STR_W_WIFI_FAIL);        addWord(h, "gonet", STR_W_WIFI_GONE);
-  addNumber(h, "b4", SIGNAL_BARS_4_DBM);      addNumber(h, "b3", SIGNAL_BARS_3_DBM);
-  addNumber(h, "b2", SIGNAL_BARS_2_DBM);      addNumber(h, "every", WF_POLL_MS);
+  addWord(h, "auto", STR_W_WIFI_BSSID_AUTO);
+  addWord(h, "bapply", STR_W_WIFI_BSSID_APPLY); addWord(h, "bmissing", STR_W_WIFI_BSSID_SAVED);
+  addWord(h, "bsuccess", STR_W_WIFI_BSSID_SUCCESS); addWord(h, "berror", STR_W_WIFI_BSSID_ERROR);
+  addNumber(h, "good", -65); addNumber(h, "warn", -75);
+  addNumber(h, "every", WF_POLL_MS);
   addNumber(h, "tmo", WF_GET_TIMEOUT_MS);     addNumber(h, "gone", (long)WF_GONE_MS);
   h += F("};");
   return h;
@@ -143,14 +194,14 @@ static const char WF_JS[] PROGMEM =
   "function wfE(s){const d=document.createElement('div');d.textContent=s;"
   "return d.innerHTML.replace(/'/g,'&#39;');}"
   "function wfF(t,a){let i=0;return t.replace(/%s/g,()=>a[i++]||'');}"
-  "function wfSig(r){const b=r>=WFT.b4?4:r>=WFT.b3?3:r>=WFT.b2?2:1;let s='<span class=sig>';"
-  "for(let i=1;i<=4;i++)s+='<i style=background:'+(i<=b?(b>=3?'var(--accent)':'var(--warn)'):"
+  "function wfSig(r){const b=r>=WFT.good?3:r>=WFT.warn?2:1;let s='<span class=sig>';"
+  "for(let i=1;i<=4;i++)s+='<i style=background:'+(i<=b?(b===3?'var(--accent)':b===2?'var(--warn)':'var(--danger)'):"
   "'var(--ink-4)')+'></i>';return s+'</span><em>'+r+' dBm</em>';}"
   "function wfRow(n,sub,btns){return '<div class=orow><div class=ol><span class=on>'+wfE(n)+"
   "'</span><span class=os>'+sub+'</span></div><div class=ov>'+btns+'</div></div>';}"
   "function wfBtn(a,i,t,ic){return '<button class=quiet data-a='+a+' data-i='+i+(ic?' data-ic='+ic:'')+'>'+t+'</button>';}"
   "function wfCur(d){return '<div class=row><span class=k>'+WFT.c+'</span><span class=v>'+"
-  "(d.on?wfE(d.on)+wfSig(d.rssi):'-')+'</span></div>';}"
+  "(d.on?wfE(d.on)+wfSig(d.rssi)+' · ch '+d.channel+' · '+wfE(d.linkBssid):'-')+'</span></div>';}"
   "function wfState(k){return k.c&&k.p?WFT.cp:k.c?WFT.c:k.p?WFT.p:WFT.sv;}"
   "function wfKnown(d){if(!d.known.length)return '<p class=os>'+WFT.none+'</p>';"
   "return d.known.map((k,i)=>wfRow(k.s,wfState(k),"
@@ -168,8 +219,10 @@ static const char WF_JS[] PROGMEM =
   "function wfNeedsPw(n){return !!n&&!n.k&&!n.o;}"
   "function wfShow(){const n=wfNet();"
   "$('wf-pwrow').style.display=wfNeedsPw(n)?'flex':'none';$('wf-go').disabled=!n;}"
-  "function wfSet(d){if(!d)return;wfD=d;$('wf-cur').innerHTML=wfCur(d);"
+  "function wfSet(d){if(!d)return;const previous=wfD;wfD=d;$('wf-cur').innerHTML=wfCur(d);"
   "$('wf-known').innerHTML=wfKnown(d);wfNets(d);"
+  "if(!previous||previous.scan!==d.scan||previous.bssid!==d.bssid||"
+  "previous.bssidPending!==d.bssidPending||previous.scanId!==d.scanId)wfBssidSet(d);"
   "$('wf-scan').disabled=d.scan==='wait'||d.scan==='run';}"
   // Own fetch with a time limit: getJson() would wait for a scale that left.
   "function wfGet(){const c=new AbortController();const t=setTimeout(()=>c.abort(),WFT.tmo);"
@@ -177,6 +230,8 @@ static const char WF_JS[] PROGMEM =
   ".catch(()=>null).then(j=>{clearTimeout(t);return j;});}"
   "function wfScanPoll(){wfGet().then(d=>{wfSet(d);"
   "if(d&&(d.scan==='wait'||d.scan==='run'))setTimeout(wfScanPoll,1200);});}"
+  "function wfStatusPoll(){wfGet().then(d=>{wfSet(d);"
+  "if(document.visibilityState==='visible')setTimeout(wfStatusPoll,WFT.every);});}"
   "function wfAway(t){$('wf-away').textContent=t;}"
   "function wfWatch(s,t0){setTimeout(()=>wfGet().then(d=>{const el=Date.now()-t0;"
   "if(d&&d.trySsid===s&&d.try==='up'){wfSet(d);flash('wf-m',wfF(WFT.up,[s]));wfAway('');return;}"
@@ -212,15 +267,39 @@ static const char WF_JS[] PROGMEM =
   "$('wf-pw').addEventListener('keydown',e=>{if(e.key==='Enter')wfGo();});"
   "function wfScan(){post('/api/wifi/scan','').then(r=>{"
   "if(r.json){wfSet(r.json);wfScanPoll();}else flash('wf-m',r.text||WS.err,true);});}"
+  "function wfBssidSet(d){const el=$('wf-bssid');if(!el)return;"
+  "const previous=el.value||'';const aps=(d.aps||[]).filter(a=>a.s===d.on);"
+  "const missing=d.bssid&&!aps.some(a=>a.b===d.bssid);"
+  "el.innerHTML='<option value=\"\">'+wfE(WFT.auto)+'</option>'+(missing?'<option value=\"'+"
+  "wfE(d.bssid)+'\">'+wfE(WFT.bmissing+' · '+d.bssid)+'</option>':'')+aps.map(a=>'<option value=\"'+"
+  "wfE(a.b)+'\">'+wfE(a.s+' · '+a.b+' · '+a.r+' dBm · ch '+a.ch)+'</option>').join('');"
+  "el.value=el.dataset.userChanged?previous:(d.bssid||'');"
+  "const selected=el.value||'';$('wf-bssid-apply').disabled=selected===(d.bssid||'')||d.bssidPending||"
+  "d.scan==='wait'||d.scan==='run';"
+  "$('wf-bssid-apply').textContent=d.bssidPending?WFT.bapply+'…':WFT.bapply;}"
+  "function wfBssidWatch(){setTimeout(()=>wfGet().then(d=>{if(!d)return;if(d.bssidPending){"
+  "wfSet(d);wfBssidWatch();return;}wfSet(d);if(d.bssidDone)flash('wf-m',"
+  "d.bssidOk?WFT.bsuccess:WFT.berror,!d.bssidOk);}),800);}"
+  "$('wf-bssid').addEventListener('change',()=>{const el=$('wf-bssid');"
+  "el.dataset.userChanged='1';$('wf-bssid-apply').disabled=(el.value||'')===(wfD.bssid||'')||wfD.bssidPending;});"
+  "$('wf-bssid-apply').addEventListener('click',()=>{const el=$('wf-bssid');"
+  "post('/api/wifi/bssid',el.value).then(r=>{if(r.json){delete el.dataset.userChanged;"
+  "wfSet(r.json);wfBssidWatch();}else flash('wf-m',r.text||WS.err,true);});});"
   "$('wf-scan').addEventListener('click',wfScan);";
 
 String configWifiCard() {
   String h;
-  h.reserve(1400 + sizeof(WF_JS));
+  h.reserve(WIFI_CARD_RESERVE_BYTES + sizeof(WF_JS));
   h += F("<div class='card wide' id='wf'><h2>");
   h += T(STR_W_R_WIFI);
   // The two lists stand apart from the row above and from each other.
-  h += F("</h2><div class='rows' id='wf-cur'></div><div class='field' style='margin-top:24px'><label>");
+  h += F("</h2><div class='rows' id='wf-cur'></div><div class='field' style='margin-top:20px'><label>");
+  h += T(STR_W_WIFI_BSSID);
+  h += F("</label><div class='inrow'><select id='wf-bssid' style='flex:1 1 260px'></select><button id='wf-bssid-apply'>");
+  h += T(STR_W_WIFI_BSSID_APPLY);
+  h += F("</button></div><span class='hint'>");
+  h += htmlEsc(T(STR_W_WIFI_BSSID_HINT));
+  h += F("</span></div><div class='field' style='margin-top:24px'><label>");
   h += T(STR_WIFI_SAVED_TITLE);
   h += F("</label><div id='wf-known'></div></div><div class='field' style='margin-top:24px'><label>");
   h += T(STR_W_WIFI_INRANGE);
@@ -248,7 +327,7 @@ String configWifiCard() {
   // only, a dead end, so the page searches once by itself.
   h += F(";wfSet(JSON.parse(");
   h += jsStr(stateJson().c_str());
-  h += F("));if(wfD.scan==='none')wfScan();</script>");
+  h += F("));wfStatusPoll();if(wfD.scan==='none')wfScan();</script>");
   return h;
 }
 
@@ -294,6 +373,21 @@ static void handlePrefer(WebServer &srv) {
   sendState(srv);
 }
 
+static void handleBssid(WebServer &srv) {
+  const String bssid = srv.arg("plain");
+  if (bssid.length()) {
+    if (!wifiRemoteFindAccessPoint(wifiPreferredSsid(), bssid.c_str(), nullptr, nullptr)) {
+      srv.send(409, "text/plain", T(STR_W_WIFI_BSSID_GONE));
+      return;
+    }
+  }
+  if (!wifiRemoteBssidRequest(bssid.c_str())) {
+    srv.send(409, "text/plain", T(STR_W_WIFI_BUSY));
+    return;
+  }
+  sendState(srv);
+}
+
 void configWifiRoutes(WebServer &srv) {
   srv.on("/api/wifi", HTTP_GET, [&srv]() {
     if (!webRequire(srv, GATE_CONFIG, T(STR_W_NAV_SETTINGS))) return;
@@ -316,5 +410,9 @@ void configWifiRoutes(WebServer &srv) {
   srv.on("/api/wifi/prefer", HTTP_POST, [&srv]() {
     if (!webRequire(srv, GATE_CONFIG, T(STR_W_NAV_SETTINGS))) return;
     handlePrefer(srv);
+  });
+  srv.on("/api/wifi/bssid", HTTP_POST, [&srv]() {
+    if (!webRequire(srv, GATE_CONFIG, T(STR_W_NAV_SETTINGS))) return;
+    handleBssid(srv);
   });
 }

@@ -19,6 +19,8 @@
 
 More than 400 scales built, inventories of more than 300 spools, and only 5-star ratings on MakerWorld.
 
+> **Private fork:** This checkout adds Snapmaker U1 and Wi-Fi access-point selection support. It is an unofficial, privately maintained build and is not part of the upstream SpoolmanScale project. See [README_PRIVATE.md](README_PRIVATE.md) for setup, versioning and update notes.
+
 Yes, another filament scale – but hear me out, this one might actually earn a spot next to your printer. 😄
 
 What the scale can do at a glance is on the [website](https://spoolmanscale.com/), how to build and use it in the [documentation](https://niko11111.github.io/SpoolmanScale-Docs/).
@@ -88,6 +90,22 @@ See the [Snapmaker U1 setup guide](README-U1.md) for the optional local Spoolman
 - 🎨 **Themes and languages** – dark and light, in the colours of your backend or with your own accent colour, in German, English and French
 - 🔋 **Extras** – a speaker for acoustic feedback, a battery gauge, display dimming and deep sleep with waking by touch, by a spool or by an NFC tag. Without a load cell the device works as a pure tag terminal
 - 🩺 **Easy debugging** – the scale recognises the most common faults, says so in plain words and tells you what to do. The log and screenshots of the display are in the browser. [Troubleshooting](https://niko11111.github.io/SpoolmanScale-Docs/help/troubleshooting/)
+
+## Wi-Fi access point selection (BSSID)
+
+An SSID is the name of a Wi-Fi network; a BSSID is the unique address of one router or mesh access point. When several access points share one SSID, the scale can optionally pin its connection to one of them. The Wi-Fi settings page lists reachable access points with their BSSID, signal strength (RSSI), and channel.
+
+This is useful when the scale stays near a particular router or mesh node and should use that device consistently. Keep automatic selection when the scale moves around, there is only one access point, or the mesh already steers clients reliably. With automatic selection, the scale continues to choose the strongest reachable access point.
+
+Before connecting with a saved BSSID, the scale scans for that access point. If it is not visible, it connects through another reachable access point using the same SSID. If the selected BSSID is visible but its connection attempt fails, it does not immediately switch to an unpinned SSID connection. This follows U1-Argus-Remote-RFID. Selecting another preferred Wi-Fi network clears the BSSID setting, and automatic roaming will not move the scale away from a pinned access point.
+
+## WLAN-Zugangspunkt wählen (BSSID)
+
+Die SSID ist der Name eines WLANs. Die BSSID ist die eindeutige Adresse eines einzelnen Routers oder Mesh-Zugangspunkts. Teilen sich mehrere Zugangspunkte dieselbe SSID, kann die Waage optional an einen davon gebunden werden. Die WLAN-Einstellungen zeigen erreichbare Zugangspunkte mit BSSID, Signalstärke (RSSI) und Kanal.
+
+Das ist sinnvoll, wenn die Waage dauerhaft nahe an einem bestimmten Router oder Mesh-Knoten steht und immer diesen verwenden soll. Bei einer bewegten Waage, nur einem Zugangspunkt oder einem zuverlässig steuernden Mesh bleibt die automatische Auswahl passend. Dabei verbindet sich die Waage weiterhin mit dem stärksten erreichbaren Zugangspunkt.
+
+Vor einer Verbindung sucht die Waage nach der gespeicherten BSSID. Ist dieser Zugangspunkt nicht sichtbar, verbindet sie sich über einen anderen erreichbaren Zugangspunkt derselben SSID. Ist die ausgewählte BSSID sichtbar, aber der Verbindungsversuch scheitert, wechselt die Waage nicht sofort zu einer ungebundenen SSID-Verbindung. Das entspricht U1-Argus-Remote-RFID. Beim Wechsel auf ein anderes bevorzugtes WLAN wird die BSSID-Einstellung gelöscht. Automatisches Roaming wechselt nicht von einer festgelegten BSSID weg.
 
 ---
 

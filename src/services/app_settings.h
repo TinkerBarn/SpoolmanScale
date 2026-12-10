@@ -2,6 +2,8 @@
 
 void loadPrefs();
 void saveWifiCredentials(const char* ssid, const char* pass);
+bool saveWifiBssid(const char* bssid);
+const char* wifiBssidPreference();
 // Makes the network the scale is on the preferred one, with the password the
 // list holds and no new connection (services/wifi_known_rules.h,
 // wifiCanPrefer). False when the rule says no. Loop task only.

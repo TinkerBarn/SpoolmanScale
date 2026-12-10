@@ -4,6 +4,9 @@
 
 #include "services/device_name.h"
 #include "services/mdns_service.h"
+#include "services/app_settings.h"
+#include "services/wifi_known.h"
+#include "hardware/sd_logger.h"
 
 // The name the DHCP client sends, so the router lists the scale by name
 // instead of as "esp32s3-XXXXXX". Core 3 only stores it here and hands it to
@@ -118,6 +121,44 @@ static void onStaDisconnected(arduino_event_id_t event, arduino_event_info_t inf
 // Addresses handed out so far, written from the same task. One writer and a
 // single word, so no lock either.
 static volatile uint32_t s_got_ip_count = 0;
+static bool s_selection_scan = false;
+static char s_selection_ssid[WIFI_KNOWN_SSID_BYTES] = "";
+static char s_selection_pass[WIFI_KNOWN_PASS_BYTES] = "";
+static uint8_t s_selection_bssid[WIFI_BSSID_BYTES] = {0};
+
+bool wifiManagerParseBssid(const char* text, uint8_t out[WIFI_BSSID_BYTES]) {
+  return wifiBssidParse(text, out);
+}
+
+static bool s_auto_reconnect_known = false;
+static bool s_auto_reconnect_enabled = true;
+
+static bool preferredBssidFor(const char* ssid) {
+  const char* preferred_bssid = wifiBssidPreference();
+  return ssid && preferred_bssid[0] && strcmp(ssid, wifiPreferredSsid()) == 0;
+}
+
+static void configureStation(bool auto_reconnect) {
+  stageHostname();
+  WiFi.mode(WIFI_STA);
+  if (!WiFi.setAutoReconnect(auto_reconnect)) {
+    logSD("WiFi: could not configure automatic reconnect");
+  }
+  if (!s_auto_reconnect_known || s_auto_reconnect_enabled != auto_reconnect) {
+    logSD(auto_reconnect ? "WiFi: automatic reconnect enabled" :
+                           "WiFi: automatic reconnect disabled for preferred BSSID");
+    s_auto_reconnect_enabled = auto_reconnect;
+    s_auto_reconnect_known = true;
+  }
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  // Modem sleep off. The loop serves every web request itself, and on core 3
+  // a sleeping radio made each one crawl. Bluetooth needs modem sleep back on
+  // while it runs beside WiFi (ESP-IDF coexistence).
+  WiFi.setSleep(false);
+#endif
+}
 
 static void onStaGotIp(arduino_event_id_t event, arduino_event_info_t info) {
   (void)event;
@@ -133,8 +174,7 @@ void wifiManagerBegin(const char* ssid, const char* password,
     WiFi.onEvent(onStaGotIp, ARDUINO_EVENT_WIFI_STA_GOT_IP);
     event_registered = true;
   }
-  stageHostname();
-  WiFi.mode(WIFI_STA);
+  configureStation(!preferredBssidFor(ssid));
   // The core's default is a fast scan, which joins the first access point it
   // hears on the SSID and never sorts by signal. With several access points
   // on one SSID that could be the weakest in the house, every time: a report
@@ -142,19 +182,60 @@ void wifiManagerBegin(const char* ssid, const char* password,
   // full scan costs a second or two per connect, in the background. The core
   // keeps the setting for its own reconnects, so boot, the watchdog and a
   // dropped link all get it from here.
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  // Modem sleep off. The loop serves every web request itself, and on core 3
-  // a sleeping radio made each one crawl: /api/logs took 0.1 to 2.9 s instead
-  // of 0.07 s, the log page's poll 0.7 s, and the UI stood still meanwhile.
-  // Ping 76 ms -> 7 ms. Core 2 slept too and still answered in 0.1 s.
-  // Bluetooth, once it runs next to WiFi, needs modem sleep back on for as
-  // long as it is up (ESP-IDF coexistence).
-  WiFi.setSleep(false);
-#endif
+  if (s_selection_scan) return;
+  const char* preferred_bssid = wifiBssidPreference();
+  if (!bssid && preferredBssidFor(ssid) &&
+      wifiManagerParseBssid(preferred_bssid, s_selection_bssid)) {
+    snprintf(s_selection_ssid, sizeof(s_selection_ssid), "%s", ssid);
+    snprintf(s_selection_pass, sizeof(s_selection_pass), "%s", password ? password : "");
+    if (!wifiManagerIsConnected()) wifiManagerPrepareScan();
+    if (WiFi.scanNetworks(true, true) == WIFI_SCAN_RUNNING) {
+      s_selection_scan = true;
+      return;
+    }
+    logSD("WiFi BSSID: scan did not start; preferred AP fallback suppressed");
+    memset(s_selection_pass, 0, sizeof(s_selection_pass));
+    return;
+  }
   WiFi.begin(ssid, password, channel, bssid);
 }
+
+void wifiManagerTick() {
+  if (!s_selection_scan) return;
+  const int count = WiFi.scanComplete();
+  if (count == -1) return;
+  s_selection_scan = false;
+  int found = -1;
+  for (int i = 0; count >= 0 && i < count; i++) {
+    const uint8_t* seen = WiFi.BSSID(i);
+    const String seen_ssid = WiFi.SSID(i);
+    if (seen && seen_ssid == s_selection_ssid &&
+        memcmp(seen, s_selection_bssid, sizeof(s_selection_bssid)) == 0) {
+      found = i;
+      break;
+    }
+  }
+  const WifiBssidScanAction action = wifiBssidScanAction(count >= 0, found >= 0);
+  if (action == WIFI_BSSID_SCAN_FAILED) {
+    logSDf("WiFi BSSID: scan failed (%d); fallback suppressed", count);
+    WiFi.scanDelete();
+    memset(s_selection_pass, 0, sizeof(s_selection_pass));
+    return;
+  }
+  if (action == WIFI_BSSID_PIN_ACCESS_POINT) {
+    const int channel = WiFi.channel(found);
+    logSDf("WiFi BSSID: selected AP visible on channel %d", channel);
+    WiFi.scanDelete();
+    WiFi.begin(s_selection_ssid, s_selection_pass, channel, s_selection_bssid);
+  } else {
+    logSD("WiFi BSSID: selected AP not visible; falling back to another AP on the same SSID");
+    WiFi.scanDelete();
+    WiFi.begin(s_selection_ssid, s_selection_pass);
+  }
+  memset(s_selection_pass, 0, sizeof(s_selection_pass));
+}
+
+bool wifiManagerSelectionPending() { return s_selection_scan; }
 
 uint8_t wifiManagerLastDisconnectReason() {
   return s_last_disconnect_reason;
@@ -197,6 +278,7 @@ bool wifiManagerConnect(const char* ssid, const char* password, int attempts, ui
   wifiManagerBegin(ssid, password);
   for (int i = 0; i < attempts; i++) {
     delay(interval_ms);
+    wifiManagerTick();
     if (wifiManagerLinkUpSince(ip_before)) return true;
   }
   return false;
@@ -232,6 +314,19 @@ IPAddress wifiManagerDNSIP() {
 
 int wifiManagerRSSI() {
   return WiFi.RSSI();
+}
+
+void wifiManagerCurrentBssid(char* out, size_t len) {
+  if (!out || len == 0) return;
+  if (!wifiManagerIsConnected()) {
+    out[0] = '\0';
+    return;
+  }
+  wifiManagerBssidStr(WiFi.BSSID(), out, len);
+}
+
+int wifiManagerCurrentChannel() {
+  return wifiManagerIsConnected() ? WiFi.channel() : 0;
 }
 
 void wifiManagerCurrentSsid(char* out, size_t len) {

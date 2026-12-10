@@ -54,7 +54,7 @@ static const LabelPrinterProfile PROFILE_M110S = {
   LP_MODEL_M110S, "Phomemo", "M110S", 40, 30, 20, 50, 10, 150, 0, 384, false, true,
   203, LP_PROTO_PHOMEMO_M110
 };
-// M100: the M110's head and bytes under its own name, so a user finds it.
+// M100: 20 to 50 mm stock, with a 48 mm (384 dot) head, M110 protocol.
 static const LabelPrinterProfile PROFILE_M100 = {
   LP_MODEL_M100, "Phomemo", "M100", 40, 30, 20, 50, 10, 150, 384, 384, false, true,
   203, LP_PROTO_PHOMEMO_M110

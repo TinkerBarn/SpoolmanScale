@@ -512,6 +512,9 @@ void buildOtaGithubScreen() {
 
   ghBuildStatus(scr_ota_github);
   gh_row_auto = ghMakeToggleRow(scr_ota_github, 12, T(STR_GH_OTA_AUTOCHECK), ghOnAutoToggle);
+#if FW_PRIVATE_BUILD
+  lv_obj_clear_flag(gh_row_auto, LV_OBJ_FLAG_CLICKABLE);
+#endif
   gh_row_pre  = ghMakeToggleRow(scr_ota_github, 246, T(STR_GH_OTA_PRERELEASE), ghOnPreToggle);
   ghPaintToggle(gh_row_auto, g_upd_autocheck);
   ghPaintToggle(gh_row_pre, gh_prerelease);
