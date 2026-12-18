@@ -15,6 +15,7 @@
 #include "hardware/sd_logger.h"
 #include "lang.h"
 #include "ui/db_pick_core_popup.h"
+#include "ui/db_pick_size_popup.h"
 #include "ui/link_wait_card.h"
 #include "ui/spool_flow.h"
 #include "ui/spool_flow_internal.h"
@@ -25,8 +26,10 @@
 
 // A list longer than this is cut by colour family first.
 #define DBP_FAMILY_MIN_ROWS   20
-// From this many makers on, a letter shows its makers: a tile takes some 330
-// bytes of internal RAM, and SpoolmanDB's 86 did not fit (07.11.2026).
+// Rows a list of every colour shows at most (FilamentDB Polymaker PLA: 508).
+// The list of one colour is never capped: there is no step left to narrow it.
+#define DBP_ROWS_MAX          100
+// From this many makers on, a letter shows its makers.
 #define DBP_MAKER_FILTER_MIN  40
 // Product lines a list is cut by (SUNLU PLA in the FilamentDB: 32).
 #define DBP_LINES_MAX         48
@@ -60,22 +63,20 @@
 #define DBP_ROW_SWATCH        24
 #define DBP_ROW_NAME_W        280
 #define DBP_ROW_SIZES_W       120    // "1 kg / 3 kg / 5 kg"
-// The size question: a button per size.
-#define DBP_SIZE_BTN_H        44
-#define DBP_SIZES_MAX         4
-#define DBP_GRAMS_PER_KG      1000
+// With the product line under the name: the two lines' distance from the middle.
+#define DBP_ROW_NAME_DY       (-8)
+#define DBP_ROW_LINE_DY       10
 
 enum DbpStep : uint8_t { DBP_CLOSED = 0, DBP_MAKER, DBP_MATERIAL, DBP_LINE, DBP_FAMILY, DBP_ENTRIES };
 enum DbpNav : uint8_t {
   NAV_NONE = 0, NAV_OPEN, NAV_MAKER, NAV_MATERIAL, NAV_FAMILY, NAV_ENTRY,
-  NAV_SIZE, NAV_SIZE_CANCEL, NAV_BACK, NAV_CLOSE, NAV_LETTER, NAV_LINE
+  NAV_BACK, NAV_CLOSE, NAV_LETTER, NAV_LINE
 };
 
 static lv_obj_t* s_scr   = nullptr;
 static lv_obj_t* s_title = nullptr;
 static lv_obj_t* s_body  = nullptr;
 static lv_obj_t* s_strip = nullptr;   // the letters, on the maker step only
-static lv_obj_t* s_size  = nullptr;   // the size question, over the list
 static DbpStep   s_step  = DBP_CLOSED;
 static int       s_maker = -1;
 static char      s_material[17] = "";
@@ -98,11 +99,10 @@ static DbpNav    s_nav = NAV_NONE;
 static int       s_nav_arg = 0;
 static lv_obj_t* s_letter_target[DBP_LETTERS];
 static lv_obj_t* s_letter_btn[DBP_LETTERS];
-static LvCutRetry s_cut = {};   // a list cut for want of room, see rebuildCutList()
+static LvListRows s_rows;   // the list being built, begun by makeBody()
 
-// Shared styles. A list of 67 makers is some 140 objects, and every local
-// style property is an allocation of its own in the LVGL pool: with local
-// styles the pool ran low at tile 62 in the simulator.
+// Shared styles: every local style property is an allocation of its own, and
+// a list of 100 entries is some 400 objects.
 static lv_style_t s_st_tile, s_st_tile_pressed, s_st_letter, s_st_swatch;
 static lv_style_t s_st_text, s_st_text_body, s_st_text_soft;
 static bool       s_styles_ready = false;
@@ -244,6 +244,7 @@ static lv_obj_t* makeBody(int y, int h) {
   lv_obj_set_style_pad_column(s_body, DBP_GAP, 0);
   lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_scroll_dir(s_body, LV_DIR_VER);
+  lvListRowsBegin(&s_rows, "DbPick");
   return s_body;
 }
 
@@ -422,7 +423,7 @@ static void addMakers(lv_obj_t* body, bool owned) {
   for (int i = 0; i < fdbMakerCount(); i++) {
     const FdbMaker* m = fdbMaker(i);
     if (m->owned != owned) continue;
-    if (!lvRoomForRowNoted(&s_cut)) { logSDf("DbPick: LVGL pool low, makers cut at %d", i); return; }
+    if (!lvListRowFits(&s_rows, lv_obj_get_child_cnt(body))) return;
     lv_obj_t* t = makerTile(body, i, owned);
     if (owned) continue;
     const int letter = letterOf(m->name);
@@ -461,7 +462,7 @@ static void fillFilteredMakers(lv_obj_t* body) {
   for (int i = 0; i < fdbMakerCount(); i++) {
     const FdbMaker* m = fdbMaker(i);
     if (letterOf(m->name) != s_letter) continue;
-    if (!lvRoomForRowNoted(&s_cut)) { logSDf("DbPick: LVGL pool low, makers cut at %d", i); break; }
+    if (!lvListRowFits(&s_rows, lv_obj_get_child_cnt(body))) break;
     makerTile(body, i, m->owned);
   }
   caption(body, T(STR_DBPICK_NOT_LISTED));
@@ -505,7 +506,7 @@ static void showMaterials() {
   lv_obj_t* body = newBody(DBP_BODY_Y, DBP_BODY_H);
   caption(body, T(STR_MAT_TITLE));
   for (int i = 0; i < n; i++) {
-    if (!lvRoomForRowNoted(&s_cut)) { logSDf("DbPick: LVGL pool low, materials cut at %d", i); break; }
+    if (!lvListRowFits(&s_rows, i)) break;
     const FdbPair* p = fdbPair(pairs[i]);
     lv_obj_t* t = tile(body, DBP_TILE_W, DBP_MAT_TILE_H, NAV_MATERIAL, pairs[i]);
     tileText(t, p->material, &s_st_text_body, LV_ALIGN_TOP_MID, 0);
@@ -513,6 +514,7 @@ static void showMaterials() {
     snprintf(count, sizeof(count), "%u", (unsigned)p->count);
     tileText(t, count, &s_st_text_soft, LV_ALIGN_BOTTOM_MID, 0);
   }
+  if (s_rows.cut_at >= 0) caption(body, T(STR_DBPICK_NOT_LISTED));
 }
 
 // Entries come sorted by name, then weight: one name, its sizes after it.
@@ -580,9 +582,9 @@ static void showLines() {
   lv_obj_t* body = newBody(DBP_BODY_Y, DBP_BODY_H);
   caption(body, T(STR_DBPICK_LINE_TITLE));
   int total = s_line_rest;
+  for (int k = 0; k < s_line_n; k++) total += s_line_count[k];
   for (int k = 0; k < s_line_n; k++) {
-    total += s_line_count[k];
-    if (!lvRoomForRowNoted(&s_cut)) { logSDf("DbPick: LVGL pool low, lines cut at %d", k); break; }
+    if (!lvListRowFits(&s_rows, k)) break;
     lv_obj_t* t = tile(body, DBP_TILE_W, DBP_MAT_TILE_H, NAV_LINE, k);
     char text[32];
     fdbLineName(*fdbEntry(s_line_first[k]), T(STR_DBPICK_LINE_OTHER), text, sizeof(text));
@@ -598,6 +600,7 @@ static void showLines() {
   char text[24];
   snprintf(text, sizeof(text), T(STR_DBPICK_ALL), total);
   tileText(all, text, &s_st_text, LV_ALIGN_CENTER, 0);
+  if (s_rows.cut_at >= 0) caption(body, T(STR_DBPICK_NOT_LISTED));
 }
 
 // ------------------------------------------------------------
@@ -652,22 +655,27 @@ static void showFamilies(const int counts[CF_COUNT], const int typical[CF_COUNT]
 //  Step 5: the entries
 // ------------------------------------------------------------
 
-static void weightText(int grams, char* out, size_t out_size) {
-  if (grams <= 0) { out[0] = '\0'; return; }
-  if (grams % DBP_GRAMS_PER_KG == 0) snprintf(out, out_size, "%d kg", grams / DBP_GRAMS_PER_KG);
-  else if (grams > DBP_GRAMS_PER_KG) snprintf(out, out_size, "%.1f kg", grams / (float)DBP_GRAMS_PER_KG);
-  else snprintf(out, out_size, "%d g", grams);
-}
-
 // "1 kg", or "1 kg / 3 kg" for a filament sold in more than one size.
 static void sizesText(int first, int n, char* out, size_t out_size) {
   out[0] = '\0';
   for (int k = 0; k < n; k++) {
     char w[12];
-    weightText(fdbEntry(first + k)->weight_g, w, sizeof(w));
+    dbPickWeightText(fdbEntry(first + k)->weight_g, w, sizeof(w));
     const size_t used = strlen(out);
     snprintf(out + used, out_size - used, "%s%s", used ? " / " : "", w);
   }
+}
+
+// The product line under the name, in the list of every line: SUNLU PETG has
+// 13 black ones, and most are called "Black".
+static void rowLine(lv_obj_t* row, const FdbEntry& e) {
+  char line[FDB_NAME_MAX];
+  fdbLineName(e, T(STR_DBPICK_LINE_OTHER), line, sizeof(line));
+  lv_obj_t* l = lv_label_create(row);
+  lv_label_set_text(l, line);
+  lv_obj_add_style(l, &s_st_text_soft, 0);
+  labelDotLine(l, DBP_ROW_NAME_W);
+  lv_obj_align(l, LV_ALIGN_LEFT_MID, DBP_ROW_SWATCH + 3 * DBP_GAP, DBP_ROW_LINE_DY);
 }
 
 static void entryRow(lv_obj_t* body, int first, int n) {
@@ -681,7 +689,9 @@ static void entryRow(lv_obj_t* body, int first, int n) {
   lv_label_set_text(name, shown);
   lv_obj_add_style(name, &s_st_text_body, 0);
   labelDotLine(name, DBP_ROW_NAME_W);
-  lv_obj_align(name, LV_ALIGN_LEFT_MID, DBP_ROW_SWATCH + 3 * DBP_GAP, 0);
+  const bool with_line = s_line_step && s_line < 0 && e->line[0];
+  lv_obj_align(name, LV_ALIGN_LEFT_MID, DBP_ROW_SWATCH + 3 * DBP_GAP, with_line ? DBP_ROW_NAME_DY : 0);
+  if (with_line) rowLine(row, *e);
   char sizes[40];
   sizesText(first, n, sizes, sizeof(sizes));
   lv_obj_t* l = tileText(row, sizes, &s_st_text_soft, LV_ALIGN_RIGHT_MID, 0);
@@ -700,17 +710,27 @@ static void showEntries() {
   setTitle(title);
   lv_obj_t* body = newBody(DBP_BODY_Y, DBP_BODY_H);
   logLvMem("dbpick-entries/pre", 0);
-  int rows = 0;
+  const bool narrowable = s_family_step && s_family < 0;
+  int shown = 0, total = 0;
   for (int i = 0; i < fdbEntryCount(); ) {
     const int n = sizesFrom(i);
     if (inFamily(*fdbEntry(i))) {
-      if (!lvRoomForRowNoted(&s_cut)) { logSDf("DbPick: LVGL pool low, list cut at %d", rows); break; }
-      entryRow(body, i, n);
-      rows++;
+      total++;
+      if ((!narrowable || shown < DBP_ROWS_MAX) && s_rows.cut_at < 0 && lvListRowFits(&s_rows, shown)) {
+        entryRow(body, i, n);
+        shown++;
+      }
     }
     i += n;
   }
-  logLvMem("dbpick-entries/post", rows);
+  if (shown < total || fdbEntriesCut()) {
+    logSDf("DbPick: %d of %d rows shown, list %s", shown, total, fdbEntriesCut() ? "cut" : "complete");
+    char hint[96];
+    const bool rest_by_colour = narrowable && shown < total;
+    snprintf(hint, sizeof(hint), T(rest_by_colour ? STR_DBPICK_SHOWN_OF : STR_DBPICK_NOT_LISTED), shown, total);
+    addListMoreInfoText(body, hint);
+  }
+  logLvMem("dbpick-entries/post", shown);
 }
 
 static void showFamilyStep() {
@@ -742,71 +762,11 @@ static void showLoadedList() {
 }
 
 // ------------------------------------------------------------
-//  The size question
-// ------------------------------------------------------------
-
-static void closeSizeQuestion() {
-  if (s_size) lv_obj_del(s_size);
-  s_size = nullptr;
-}
-
-static void sizeButton(lv_obj_t* box, const char* text, int y, DbpNav nav, int arg) {
-  lv_obj_t* b = lv_btn_create(box);
-  lv_obj_set_size(b, UI_POPUP_W - 2 * UI_CARD_ROW_X, DBP_SIZE_BTN_H);
-  lv_obj_align(b, LV_ALIGN_TOP_MID, 0, y);
-  lv_obj_set_style_radius(b, UI_RADIUS_BTN, 0);
-  lv_obj_set_style_shadow_width(b, 0, 0);
-  if (nav == NAV_SIZE) lv_obj_set_style_bg_color(b, lv_color_hex(UI_COL_ROW), 0);
-  if (nav == NAV_SIZE) lv_obj_set_style_bg_color(b, lv_color_hex(UI_COL_ROW_PRESS_FILL), LV_STATE_PRESSED);
-  lv_obj_add_event_cb(b, onNav, LV_EVENT_CLICKED, navData(nav, arg));
-  lv_obj_t* l = lv_label_create(b);
-  lv_label_set_text(l, text);
-  if (nav == NAV_SIZE) lv_obj_set_style_text_color(l, lv_color_hex(UI_COL_INK), 0);
-  lv_obj_set_style_text_font(l, UI_FONT_TITLE, 0);
-  lv_obj_center(l);
-  if (nav != NAV_SIZE) styleLeaveButton(b);
-}
-
-static void askSize(int first, int n) {
-  if (n > DBP_SIZES_MAX) n = DBP_SIZES_MAX;
-  const int box_h = UI_CARD_TITLE_Y + (n + 1) * (DBP_SIZE_BTN_H + DBP_GAP) + UI_CARD_ROW_X;
-  s_size = lv_obj_create(s_scr);
-  lv_obj_set_size(s_size, LV_HOR_RES, LV_VER_RES);
-  lv_obj_set_pos(s_size, 0, 0);
-  lv_obj_set_style_bg_color(s_size, lv_color_hex(UI_COL_SCRIM), 0);
-  lv_obj_set_style_bg_opa(s_size, UI_OPA_SCRIM, 0);
-  lv_obj_set_style_border_width(s_size, 0, 0);
-  lv_obj_set_style_radius(s_size, 0, 0);
-  lv_obj_clear_flag(s_size, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_t* box = lv_obj_create(s_size);
-  lv_obj_set_size(box, UI_POPUP_W, box_h);
-  lv_obj_center(box);
-  lv_obj_set_style_bg_color(box, lv_color_hex(UI_COL_SURFACE), 0);
-  lv_obj_set_style_border_color(box, lv_color_hex(UI_COL_POPUP_BORDER), 0);
-  lv_obj_set_style_border_width(box, 2, 0);
-  lv_obj_set_style_radius(box, UI_RADIUS_BOX, 0);
-  lv_obj_set_style_pad_all(box, 0, 0);
-  lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_t* title = lv_label_create(box);
-  lv_label_set_text(title, T(STR_DBPICK_SIZE_TITLE));
-  lv_obj_set_style_text_color(title, lv_color_hex(UI_COL_INK), 0);
-  lv_obj_set_style_text_font(title, UI_FONT_HEADLINE, 0);
-  lv_obj_align(title, LV_ALIGN_TOP_MID, 0, UI_CARD_ICON_Y);
-  int y = UI_CARD_TITLE_Y;
-  for (int k = 0; k < n; k++, y += DBP_SIZE_BTN_H + DBP_GAP) {
-    char w[12];
-    weightText(fdbEntry(first + k)->weight_g, w, sizeof(w));
-    sizeButton(box, w, y, NAV_SIZE, first + k);
-  }
-  sizeButton(box, T(STR_CANCEL), y, NAV_SIZE_CANCEL, 0);
-}
-
-// ------------------------------------------------------------
 //  Opening, loading, closing
 // ------------------------------------------------------------
 
 void dbPickClose() {
-  closeSizeQuestion();
+  dbPickSizeClose();
   dbPickCoreClose();
   if (s_wait != FDB_JOB_NONE) linkWaitCardHide();
   s_wait = s_want = FDB_JOB_NONE;
@@ -930,7 +890,6 @@ static void pickEntry(int i) {
 
 static void runNav(DbpNav nav, int arg) {
   if (nav != NAV_OPEN && !s_scr) return;
-  lvCutRetryReset(&s_cut);
   switch (nav) {
     case NAV_OPEN:     openPicker(); break;
     case NAV_CLOSE:    dbPickClose(); break;
@@ -953,30 +912,19 @@ static void runNav(DbpNav nav, int arg) {
     case NAV_FAMILY:   s_family = arg < CF_COUNT ? arg : -1; showEntries(); break;
     case NAV_ENTRY: {
       const int n = sizesFrom(arg);
-      if (n > 1) askSize(arg, n);
+      if (n > 1) dbPickSizeAsk(s_scr, arg, n);
       else pickEntry(arg);
       break;
     }
-    case NAV_SIZE:        closeSizeQuestion(); pickEntry(arg); break;
-    case NAV_SIZE_CANCEL: closeSizeQuestion(); break;
     default: break;
   }
 }
 
-// The step on screen built again, when a low of the heap cut its list.
-static void rebuildCutList() {
-  if (!s_scr || s_size || s_wait != FDB_JOB_NONE || s_nav != NAV_NONE || !lvCutRetryDue(&s_cut)) return;
-  logSDf("DbPick: step %d built again after a cut", (int)s_step);
-  if (s_step == DBP_MAKER) { if (s_letter >= 0) showLetter(s_letter); else showMakers(); }
-  else if (s_step == DBP_MATERIAL) showMaterials();
-  else if (s_step == DBP_LINE)     showLines();
-  else if (s_step == DBP_ENTRIES)  showEntries();
-}
-
 void dbPickTick() {
   dbPickCoreTick();
+  const int sized = dbPickSizeTake();
+  if (sized >= 0) pickEntry(sized);
   collectLoad();
-  rebuildCutList();
   if (s_wait != FDB_JOB_NONE) {
     linkWaitCardBytes(fdbBytes());
     if (linkWaitCardCancelTake()) {

@@ -212,8 +212,15 @@ STR_COPY_CARD_CREATE	18	150	NEVER	src/ui/copy_confirm_popup.cpp 170 px answer bu
 STR_TAGNEW_DENSITY_BTN	18	120	NEVER	src/ui/tag_create_popup.cpp 140 px answer button (TCP_ANSWER_W), 10 px air each side
 STR_BT_DEVICES	16	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn title, text_w 320
 STR_PRN_TITLE	14	90	NEVER	src/ui/ble_devices_screen.cpp the role in a row arrow slot
-STR_PRN_NONE	12	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn sub, text_w 320
-STR_PRN_DEVICE	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_TILE_CONN_SUB	12	210	NEVER	src/ui/settings_screen.cpp tile subtitle, tile 226 less 8 px air a side
+STR_PRN_LABEL_PRINTER	18	206	NEVER	src/ui/connection_screen.cpp half tile title, HALF_TILE_SUB_W
+STR_BTN_WIFI_SETTINGS	18	206	NEVER	src/ui/connection_screen.cpp half tile title, HALF_TILE_SUB_W
+STR_PRN_TEST_SUB	12	320	NEVER	src/ui/printer_screen.cpp makeListBtn sub, text_w 320
+STR_PRN_BT_ON	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_PRN_MODEL_FIX	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_PRN_DEVICE_NONE	12	320	NEVER	src/ui/printer_screen.cpp makeListBtn sub, text_w 320
+STR_PRN_KNOWN	18	364	NEVER	src/ui/choice_grid.cpp grid title, CG_BOX_W 460 less the close button on both sides
+STR_PRN_NONE	14	206	NEVER	src/ui/connection_screen.cpp half tile subtitle, HALF_TILE_SUB_W
 STR_PRN_MODEL	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
 STR_PRN_TEST	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
 STR_PRN_FORGET	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
@@ -296,7 +303,7 @@ STR_DBPICK_FAM_GREY	14	102	NEVER	src/ui/db_pick_screen.cpp:418 family tile, 110 
 STR_DBPICK_FAM_WHITE	14	102	NEVER	src/ui/db_pick_screen.cpp:418 family tile, 110 - 2 * 4
 STR_DBPICK_FAM_MULTI	14	102	NEVER	src/ui/db_pick_screen.cpp:418 family tile, 110 - 2 * 4
 STR_DBPICK_FAM_CLEAR	14	102	NEVER	src/ui/db_pick_screen.cpp:418 family tile, 110 - 2 * 4
-STR_DBPICK_SIZE_TITLE	20	376	NEVER	src/ui/db_pick_screen.cpp:559 size question, UI_POPUP_W - 2 * UI_CARD_ROW_X
+STR_DBPICK_SIZE_TITLE	20	376	NEVER	src/ui/db_pick_size_popup.cpp size question, UI_POPUP_W - 2 * UI_CARD_ROW_X
 STR_DBPICK_NEEDS_NEWER	16	452	WRAP:3	src/ui/db_pick_screen.cpp message, DBP_ROW_W
 STR_DBPICK_FAILED	16	452	WRAP:3	src/ui/db_pick_screen.cpp message, DBP_ROW_W
 STR_DBPICK_EMPTY	16	452	WRAP:3	src/ui/db_pick_screen.cpp message, DBP_ROW_W
@@ -304,6 +311,7 @@ STR_DBPICK_LINE_TITLE	14	452	NEVER	src/ui/db_pick_screen.cpp caption, DBP_ROW_W
 STR_DBPICK_LINE_OTHER	16	140	NEVER	src/ui/db_pick_screen.cpp line tile, 148 - 2 * (2 + 1) - 2
 STR_DBPICK_PICK_LETTER	14	452	WRAP:2	src/ui/db_pick_screen.cpp caption, DBP_ROW_W
 STR_DBPICK_FM_NO_PLUGIN	16	452	WRAP:3	src/ui/db_pick_screen.cpp message, DBP_ROW_W
+STR_DBPICK_SHOWN_OF	12	440	WRAP:2	src/ui/db_pick_screen.cpp showEntries, the hint row under a capped list
 STR_DBPICK_SM_UNREACHABLE	16	452	WRAP:3	src/ui/db_pick_screen.cpp message, DBP_ROW_W
 STR_TAGNEW_FROM_FDB	16	360	NEVER	src/ui/tag_create_popup.cpp status line of the card, UI_POPUP_W - UI_CARD_TEXT_PAD
 STR_TAGDB_TITLE	20	400	NEVER	src/ui/tag_db_diff_popup.cpp title, UI_POPUP_W
@@ -329,13 +337,13 @@ STR_SCALE_TITLE	18	376	NEVER	src/ui/ui_common.cpp:259 sub header title, 480 - 2 
 STR_PS_PRINT	20	204	NEVER	src/ui/print_sheet.cpp:246 220 px print button, -16 air
 STR_PS_SERVER	16	320	NEVER	src/ui/print_sheet.cpp:313 list row title, makeListBtn text_w 320
 STR_LBL_FACT_FMT	16	304	NEVER	src/services/label_facts.cpp:56 format of a printed fact line, drawLine cuts it to the label
-STR_BT_REC_NONE	16	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn title, text_w 320
-STR_BT_REC_NONE_SUB	12	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn sub, text_w 320
-STR_BT_REC_OTHER	16	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn title, text_w 320
-STR_BT_REC_OTHER_SUB	12	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn sub, text_w 320
-STR_BT_REC_LABELS	16	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn title, text_w 320
-STR_BT_REC_RIBBON	16	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn title, text_w 320
-STR_BT_REC_SUPPLY_SUB	12	320	NEVER	src/ui/bluetooth_screen.cpp makeListBtn sub, text_w 320
+STR_BT_REC_NONE	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_BT_REC_NONE_SUB	12	320	NEVER	src/ui/printer_screen.cpp makeListBtn sub, text_w 320
+STR_BT_REC_OTHER	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_BT_REC_OTHER_SUB	12	320	NEVER	src/ui/printer_screen.cpp makeListBtn sub, text_w 320
+STR_BT_REC_LABELS	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_BT_REC_RIBBON	16	320	NEVER	src/ui/printer_screen.cpp makeListBtn title, text_w 320
+STR_BT_REC_SUPPLY_SUB	12	320	NEVER	src/ui/printer_screen.cpp makeListBtn sub, text_w 320
 STR_PRN_TAG_RECOMMENDED	12	136	NEVER	src/ui/choice_grid.cpp card tag, 3 columns, text_w 136
 STR_PRN_TAG_EXPERIMENTAL	12	136	NEVER	src/ui/choice_grid.cpp card tag, 3 columns, text_w 136
 STR_PRN_MEDIA_UNCHECKED	12	136	NEVER	src/ui/choice_grid.cpp card tag, 3 columns, text_w 136
@@ -584,3 +592,6 @@ STR_QR_FIX_UPRIGHT	14	148	WRAP:2	src/ui/print_qr_hint.cpp note, upright fits
 STR_QR_FIX_FLAT	14	148	WRAP:2	src/ui/print_qr_hint.cpp note, flat fits
 STR_QR_FIX_LARGER	14	148	WRAP:3	src/ui/print_qr_hint.cpp note, nothing fits
 STR_PRN_DONE_NO_QR	20	360	NEVER	src/ui/print_card.cpp result title
+# The end time in the AMS view status line, 456 px; French
+# writes 14h35, an h wider than the colon.
+STR_AMSV_CLOCK	16	456	NEVER	src/ui/ams_job_row.cpp status line, AMSV_STATUS_W

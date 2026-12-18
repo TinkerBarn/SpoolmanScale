@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION "v0.9.2-private.1"
+#define FW_VERSION "v0.9.4-private.1"
 #define FW_PRIVATE_BUILD 1
 #define DONATION_URL "ko-fi.com/formfollowsfunction"
 
@@ -60,6 +60,10 @@
 // How far a calibration that hits the factory value exactly is moved off it.
 #define CAL_FACTOR_MEASURED_STEP   0.01f
 #define SCALE_FILTER_SIZE   8
+// How often the loop takes a reading from a NAU7802 or an HX711. Together
+// with SCALE_FILTER_SIZE a window of 1.6 s; an RS485 cell sets its own
+// (scaleHardwareSampleMs(), scaleHardwareFilterSize()).
+#define SCALE_SAMPLE_MS     200
 
 // The app slot size of the partition table this firmware ships with. A device
 // whose slots are smaller was flashed with the old table and is told so once:

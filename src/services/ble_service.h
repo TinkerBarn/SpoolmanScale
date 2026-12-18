@@ -67,8 +67,20 @@ struct BleBlock { const uint8_t* data; size_t len; };
 // before it prints and drops it when the link closes first (measured on the
 // M220, 24.09.2026: disconnecting right after the last chunk printed
 // nothing), so the session subscribes to its status characteristic and
-// stays until this notification arrives or wait_ms runs out.
-struct BleDone { uint16_t notify_uuid; const uint8_t* bytes; size_t len; uint32_t wait_ms; };
+// stays until this notification arrives or wait_ms runs out. also_uuid, when
+// set, is a second characteristic the same bytes may come on: the M220 says
+// done on its status characteristic, an M110 on another (a user's capture,
+// 10.12.2026). Either counts; one the device lacks is left out.
+// chunk_gap_ms is the session's pause after each chunk, for a printer proven
+// to take a faster pace than the 20 ms every other one gets.
+struct BleDone {
+  uint16_t notify_uuid;
+  const uint8_t* bytes;
+  size_t len;
+  uint32_t wait_ms;
+  uint16_t also_uuid;      // 0: none
+  uint16_t chunk_gap_ms;   // 0: the default pause
+};
 BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
                               uint16_t char_uuid, const BleBlock* blocks,
                               int count, BleProgressFn progress,

@@ -378,7 +378,6 @@ enum StringID {
   STR_WHOLE_GRAM,
 
   // List limit info items
-  STR_LIST_MORE_SPOOLS,
   STR_LIST_MORE_VENDORS,
   STR_LIST_MORE_MATS,
 
@@ -1200,7 +1199,6 @@ enum StringID {
   // The label printer: its screen, its rows, what a print came back with
   STR_PRN_TITLE,              // row on the Bluetooth screen, the screen, popups
   STR_PRN_NONE,               // the row's subtitle without a printer
-  STR_PRN_DEVICE,             // the device row
   STR_PRN_DEVICE_NONE,        // its subtitle without a printer
   STR_PRN_MODEL,
   STR_PRN_EXPERIMENTAL,       // after a model nobody printed on yet
@@ -2286,6 +2284,18 @@ enum StringID {
   STR_W_BAT_LEARN_NOTE,       // Web status battery: BQ27Z746 learns the cell over one full cycle
   STR_W_BAT_RATE_NOTE,        // Web status battery: MAX17048 measures no current
   STR_W_C_STORAGE,            // Web status: card with SD card, flash layout and crash dump
+  STR_LIST_SHOWN_OF,          // Link/copy list hint: %d rows shown of %d matching spools
+  STR_AMSV_REMAIN_H,          // AMS view: job time left, %d hours and %02d minutes
+  STR_AMSV_REMAIN_MIN,        // AMS view: job time left under an hour, %d minutes
+  STR_AMSV_END_AT,            // AMS view: when the job ends, %s is the time ("bis 14:35")
+  STR_AMSV_END_TOMORROW,      // AMS view: the end time falls tomorrow, %s is the clock
+  STR_AMSV_CLOCK,             // AMS view: a clock time, %02d hours and %02d minutes
+  STR_AMSV_CLOCK_NONE,        // AMS view: the clock time of a paused job, unknown
+  STR_PRN_KNOWN,              // the printers used before: title of the grid, heading on the web page
+  STR_PRN_LABEL_PRINTER,      // the label printer's tile on the Connection screen and its screen's title
+  STR_PRN_BT_ON,              // printer screen: the row that switches Bluetooth on
+  STR_PRN_MODEL_FIX,          // printer screen: the model row once a printer is set up
+  STR_DBPICK_SHOWN_OF,        // database picker: the hint under a list that shows only some of its rows
   STR_W_U1_TAB,
   STR_W_U1_TITLE,
   STR_W_U1_HELP,

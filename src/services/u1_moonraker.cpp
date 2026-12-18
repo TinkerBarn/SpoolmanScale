@@ -185,7 +185,7 @@ int u1GetState(AmsSlotState& out, uint32_t timeout_ms) {
     old_ids[i] = out.unit[0].tray[i].spool_id;
     old_weights[i] = out.unit[0].tray[i].remain_g;
   }
-  out = AmsSlotState{};
+  amsSlotStateClear(out);
   JsonDocument doc;
   char base[96];
   if (!resolveBase(base, sizeof(base))) return -1;
@@ -195,6 +195,7 @@ int u1GetState(AmsSlotState& out, uint32_t timeout_ms) {
   const char* state = status["print_stats"]["state"] | "unknown";
   snprintf(out.state, sizeof(out.state), "%s", state);
   snprintf(out.printer, sizeof(out.printer), "Snapmaker U1");
+  out.job_percent = AMS_JOB_NA;
   out.printer_id = 1;
   out.unit_count = 1;
   out.ams_exists = true;
@@ -411,7 +412,7 @@ int u1AmsListPrinters(AmsPrinterList& out, uint32_t timeout_ms) {
 }
 
 int u1AmsGetState(int printer_id, AmsSlotState& out, uint32_t timeout_ms) {
-  if (printer_id != 1) { out = AmsSlotState{}; return -1; }
+  if (printer_id != 1) { amsSlotStateClear(out); return -1; }
   return u1GetState(out, timeout_ms);
 }
 

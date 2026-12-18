@@ -1,5 +1,17 @@
 # Private firmware changelog
 
+## v0.9.4-private.1 - 2026-12-18
+
+Base: upstream `dev`, `v0.9.4-beta.7` (`db3eda89b2b9a1cdc7defa74f13ac7f2d5a04447`). Upstream stable is `v0.9.3`.
+
+- Includes the upstream PSRAM list fixes, filament database capacity and color/product-line changes, saved label printers and faster printing, AMS job information and restart fix, improved Snapmaker tag decoding, and experimental RS485 load cell support.
+- Retains private U1 and BSSID features, preferences and manual-only firmware update behavior.
+- Integrates the U1 status row into upstream AMS refresh, redraws when a U1 vendor changes, and clears U1 AMS state in place to avoid the new stack-copy hazard. Adds a host regression assertion.
+- Keeps upstream and private translations in a single ordered table, regenerated with the translation tool.
+- All 86 host test files passed. French table: 1,982 translated rows, no errors; strict width gates passed. `scripts/check.sh` passed with warnings (including unavailable transient IDF component directory).
+- PlatformIO build succeeded: browser OTA 4,258,688 bytes; application flash 4,136,231 bytes (65.7%), RAM 134,224 bytes (41.0%). The temporary toolchain copy used the documented POSIX parent-PID fallback to avoid a sandbox process-enumeration error. Project dependencies were unchanged.
+- Hardware validation is pending.
+
 ## v0.9.2-private.1 - 2026-12-10
 
 Base: upstream SpoolmanScale `v0.9.2`, commit `ce225fd88d71e160182dfe8bb264abe296e492c9`.

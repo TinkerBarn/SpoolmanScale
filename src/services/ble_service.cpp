@@ -238,8 +238,9 @@ int bleScan(BleDevice* out, int capacity, uint32_t duration_ms, BleProgressFn pr
   return count;
 }
 
-// How long a chunk is given to settle before the next one. The printers do
-// not flow-control; without a pause the link drops mid raster.
+// How long a chunk is given to settle before the next one, unless the
+// driver sets its own (BleDone::chunk_gap_ms). The printers do not
+// flow-control; without a pause the link drops mid raster.
 #define BLE_WRITE_CHUNK_GAP_MS 20
 // A write never exceeds the MTU minus the 3 byte ATT header, and never 128
 // bytes: what the M-series printers take in one go.
@@ -275,6 +276,35 @@ int bleScan(BleDevice* out, int capacity, uint32_t duration_ms, BleProgressFn pr
 
 static volatile BleSessionPhase s_phase = BLE_PHASE_IDLE;
 static size_t s_sent = 0, s_total = 0;
+
+// When a session reached each step, in ms from its start, logged as one line
+// at its end: where the seconds of a print go (find, connect, the driver's
+// own setup, sending, the printer printing, closing), to be read from a
+// tester's log without a stopwatch. A step not reached is left out.
+enum BleMark : uint8_t {
+  BLE_MARK_START, BLE_MARK_CONNECT, BLE_MARK_READY, BLE_MARK_SEND, BLE_MARK_SENT,
+  BLE_MARK_CLOSE, BLE_MARK_COUNT
+};
+static uint32_t s_marks[BLE_MARK_COUNT];
+
+static void clockStart() {
+  memset(s_marks, 0, sizeof(s_marks));
+  s_marks[BLE_MARK_START] = millis();
+}
+
+static void clockMark(BleMark m) { s_marks[m] = millis(); }
+
+static void clockLog() {
+  static const char* const NAMES[BLE_MARK_COUNT] = { "start", "connect", "ready", "send", "sent", "close" };
+  char line[96] = "";
+  size_t n = 0;
+  for (int m = BLE_MARK_CONNECT; m < BLE_MARK_COUNT && n < sizeof(line); m++) {
+    if (!s_marks[m]) continue;
+    n += snprintf(line + n, sizeof(line) - n, " %s@%u", NAMES[m],
+                  (unsigned)(s_marks[m] - s_marks[BLE_MARK_START]));
+  }
+  logSDf("BLE: timing%s end@%u ms", line, (unsigned)(millis() - s_marks[BLE_MARK_START]));
+}
 
 BleSessionPhase bleSessionPhase() { return s_phase; }
 void bleSessionBytes(size_t* sent, size_t* total) {
@@ -318,12 +348,19 @@ static size_t chunkFor(uint16_t mtu) {
   return n < BLE_WRITE_CHUNK_MAX ? n : BLE_WRITE_CHUNK_MAX;
 }
 
+// The pause after each chunk: the printer's own where its driver set one.
+static uint32_t chunkGapFor(const BleDone* done) {
+  return done && done->chunk_gap_ms ? done->chunk_gap_ms : BLE_WRITE_CHUNK_GAP_MS;
+}
+
 // Set from the host task when the awaited notification comes in; read on
 // the loop task. A plain flag, the payload is compared in the callback.
 static volatile bool s_done_seen = false;
+// Whether it came on the second channel (BleDone::also_uuid), for the log.
+static volatile bool s_done_on_also = false;
 static const BleDone* s_done = nullptr;
 
-// Anything else the device says on that characteristic is kept for the log:
+// Anything else the device says on those characteristics is kept for the log:
 // the M-series report more than "done" there (paper, cover), and the codes are
 // not documented, so the log is how they get learned.
 #define BLE_NOTE_KEEP 8
@@ -331,9 +368,10 @@ static volatile uint8_t s_note[BLE_NOTE_KEEP];
 static volatile uint8_t s_note_len = 0;
 static volatile uint16_t s_note_count = 0;
 
-static void onStatusNotify(NimBLERemoteCharacteristic*, uint8_t* data, size_t len, bool) {
+static void onStatusNotify(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t len, bool) {
   const BleDone* d = s_done;
   if (d && len >= d->len && memcmp(data, d->bytes, d->len) == 0) {
+    s_done_on_also = chr && d->also_uuid && chr->getUUID() == NimBLEUUID(d->also_uuid);
     s_done_seen = true;
     return;
   }
@@ -344,6 +382,15 @@ static void onStatusNotify(NimBLERemoteCharacteristic*, uint8_t* data, size_t le
 }
 
 static void talkLogServices(NimBLEClient* client);
+
+// Subscribes to one status characteristic of the service. A device without
+// it is logged and left out; the print goes on without that channel.
+static bool subscribeStatus(NimBLERemoteService* service, uint16_t uuid, const char* address) {
+  NimBLERemoteCharacteristic* chr = service->getCharacteristic(NimBLEUUID(uuid));
+  if (chr && chr->canNotify() && chr->subscribe(true, onStatusNotify)) return true;
+  logSDf("BLE: %s: no status notifications on %04x", address, uuid);
+  return false;
+}
 
 // The service by UUID first: NimBLE asks for it with Find By Type Value,
 // one short request. Some printer chips do not answer that request although
@@ -385,6 +432,7 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
   if (!g_ble_enabled) return BLE_WRITE_OFF;
   if (s_stuck) return BLE_WRITE_STUCK;
   if (!address || !address[0] || !blocks || count <= 0) return BLE_WRITE_FAILED;
+  clockStart();
   if (!stackMayStart(progress)) return BLE_WRITE_INIT_FAILED;
 
   crumbSet("ble init");
@@ -429,6 +477,7 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
   do {
     crumbSet("ble connect");
     s_phase = BLE_PHASE_CONNECT;
+    clockMark(BLE_MARK_CONNECT);
     if (progress) progress();
     bool connected = false;
     for (int attempt = 1; attempt <= BLE_CONNECT_TRIES && !connected; attempt++) {
@@ -457,27 +506,27 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
       result = BLE_WRITE_NO_CHARACTERISTIC;
       break;
     }
-    NimBLERemoteCharacteristic* status = nullptr;
+    bool listening = false;
     s_done_seen = false;
+    s_done_on_also = false;
     s_note_len = 0;
     s_note_count = 0;
     s_done = done;
-    if (done && done->notify_uuid) {
-      status = service->getCharacteristic(NimBLEUUID(done->notify_uuid));
-      if (!status || !status->canNotify() || !status->subscribe(true, onStatusNotify)) {
-        logSDf("BLE: %s: no status notifications on %04x", address, done->notify_uuid);
-        status = nullptr;
-      }
-    }
+    if (done && done->notify_uuid) listening = subscribeStatus(service, done->notify_uuid, address);
+    if (done && done->also_uuid && subscribeStatus(service, done->also_uuid, address)) listening = true;
+    clockMark(BLE_MARK_READY);
     const size_t chunk = chunkFor(client->getMTU());
     const bool response = !chr->canWriteNoResponse();
     size_t total = 0;
     for (int b = 0; b < count; b++) total += blocks[b].len;
-    logSDf("BLE: connected %s mtu=%u chunk=%u response=%u bytes=%u",
-           address, (unsigned)client->getMTU(), (unsigned)chunk, (unsigned)response, (unsigned)total);
+    const uint32_t gap_ms = chunkGapFor(done);
+    logSDf("BLE: connected %s mtu=%u chunk=%u gap=%u ms response=%u bytes=%u", address,
+           (unsigned)client->getMTU(), (unsigned)chunk, (unsigned)gap_ms, (unsigned)response,
+           (unsigned)total);
 
     crumbSet("ble write");
     s_phase = BLE_PHASE_SEND;
+    clockMark(BLE_MARK_SEND);
     s_total = total;
     const uint32_t started = millis();
     unsigned retried = 0;
@@ -505,10 +554,11 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
         }
         if (!ok) break;
         s_sent += n;
-        delay(BLE_WRITE_CHUNK_GAP_MS);
+        delay(gap_ms);
         if (progress) progress();
       }
     }
+    clockMark(BLE_MARK_SENT);
     if (ok) logSDf("BLE: %u bytes sent in %u ms, %u chunks waited", (unsigned)total,
                    (unsigned)(millis() - started), retried);
     if (ok && done) {
@@ -521,7 +571,8 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
         delay(BLE_DONE_POLL_MS);
         if (progress) progress();
       }
-      if (s_done_seen) logSDf("BLE: device done after %u ms", (unsigned)(millis() - wait_from));
+      if (s_done_seen) logSDf("BLE: device done after %u ms on %04x", (unsigned)(millis() - wait_from),
+                              s_done_on_also ? done->also_uuid : done->notify_uuid);
       else logSDf("BLE: no done signal within %u ms", (unsigned)done->wait_ms);
     }
     if (s_note_count) {
@@ -531,12 +582,13 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
       logSDf("BLE: %u other status note(s), last: %s", (unsigned)s_note_count, hex);
     }
     if (!ok) result = BLE_WRITE_FAILED;
-    else if (done && status && !s_done_seen) result = BLE_WRITE_SENT_UNCONFIRMED;
+    else if (done && listening && !s_done_seen) result = BLE_WRITE_SENT_UNCONFIRMED;
     else result = BLE_WRITE_OK;
   } while (false);
 
   s_done = nullptr;
   s_phase = BLE_PHASE_IDLE;
+  clockMark(BLE_MARK_CLOSE);
   crumbSet("ble disconnect");
   if (client->isConnected()) client->disconnect();
   const uint32_t until = millis() + BLE_DISCONNECT_WAIT_MS;
@@ -559,6 +611,7 @@ BleWriteResult bleWriteBlocks(const char* address, uint16_t service_uuid,
   crumbSet("ble deinit");
   stackDown();
   logHeap("after deinit");
+  clockLog();
   logSDf("BLE: write session %s result=%d", address, (int)result);
   crumbSet("loop");
   return result;
@@ -618,6 +671,7 @@ static bool talkConnect(NimBLEClient* client, const NimBLEAddress& found,
                         const char* address, BleProgressFn progress) {
   crumbSet("ble connect");
   s_phase = BLE_PHASE_CONNECT;
+  clockMark(BLE_MARK_CONNECT);
   if (progress) progress();
   for (int attempt = 1; attempt <= BLE_CONNECT_TRIES; attempt++) {
     if (client->connect(found)) return true;
@@ -697,6 +751,7 @@ BleWriteResult bleTalkOpen(const char* address, const BleTalkEndpoint& ep, BlePr
   if (!g_ble_enabled) return BLE_WRITE_OFF;
   if (s_stuck) return BLE_WRITE_STUCK;
   if (!address || !address[0] || !ep.service_uuid || s_talk_client) return BLE_WRITE_FAILED;
+  clockStart();
   if (!talkStackUp(progress)) return BLE_WRITE_INIT_FAILED;
 
   BleDevice found{};
@@ -728,6 +783,7 @@ BleWriteResult bleTalkOpen(const char* address, const BleTalkEndpoint& ep, BlePr
   }
   s_talk_chr = chr;
   s_talk_response = !chr->canWriteNoResponse();
+  clockMark(BLE_MARK_READY);
   logSDf("BLE: talk %s mtu=%u chr=%s response=%u", address, (unsigned)client->getMTU(),
          chr->getUUID().toString().c_str(), (unsigned)s_talk_response);
   return BLE_WRITE_OK;
@@ -786,7 +842,12 @@ size_t bleTalkRead(uint8_t* out, size_t max, uint32_t wait_ms) {
 }
 
 bool bleTalkConnected() { return s_talk_client && s_talk_client->isConnected(); }
-void bleTalkSetPhase(BleSessionPhase phase) { if (s_talk_client) s_phase = phase; }
+void bleTalkSetPhase(BleSessionPhase phase) {
+  if (!s_talk_client) return;
+  s_phase = phase;
+  if (phase == BLE_PHASE_SEND) clockMark(BLE_MARK_SEND);
+  if (phase == BLE_PHASE_AWAIT) clockMark(BLE_MARK_SENT);
+}
 void bleTalkSetProgress(size_t done, size_t total) { s_sent = done; s_total = total; }
 
 BleWriteResult bleTalkClose() {
@@ -794,6 +855,7 @@ BleWriteResult bleTalkClose() {
   if (!client) return BLE_WRITE_OK;
   s_talk_chr = nullptr;
   s_phase = BLE_PHASE_IDLE;
+  clockMark(BLE_MARK_CLOSE);
   crumbSet("ble disconnect");
   if (client->isConnected()) client->disconnect();
   const uint32_t until = millis() + BLE_DISCONNECT_WAIT_MS;
@@ -814,6 +876,7 @@ BleWriteResult bleTalkClose() {
   crumbSet("ble deinit");
   stackDown();
   logHeap("after deinit");
+  clockLog();
   logSD("BLE: talk session closed");
   crumbSet("loop");
   return BLE_WRITE_OK;

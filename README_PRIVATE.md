@@ -1,8 +1,8 @@
 # Private SpoolmanScale firmware
 
-This is a private, unofficial firmware based on upstream SpoolmanScale `v0.9.2` (`ce225fd`). It combines the Snapmaker U1 integration from `feature/snapmaker-u1` with Wi-Fi access-point selection by BSSID from the local `feature/wifi-bssid-selection` working tree. It is not part of the upstream project and this branch is not intended for publication.
+This is a private, unofficial firmware based on upstream SpoolmanScale development version `v0.9.4-beta.7` (`db3eda8`). It combines the Snapmaker U1 integration from `feature/snapmaker-u1` with Wi-Fi access-point selection by BSSID from the local `feature/wifi-bssid-selection` working tree. It is not part of the upstream project and this branch is not intended for publication.
 
-The firmware version is `v0.9.2-private.1`. Continue with `v0.9.2-private.2`, `.3` and so on for private updates based on the same upstream release. When the upstream base changes, update the upstream version in the private number and changelog.
+The firmware version is `v0.9.4-private.1`, based on the development branch rather than an official stable release. Continue with `v0.9.4-private.2`, `.3` and so on for private updates based on the same upstream series. When the upstream base changes, update the upstream version in the private number and changelog.
 
 ## Snapmaker U1
 
@@ -28,7 +28,7 @@ Build the WT32-SC01 Plus firmware with the repository's pinned PlatformIO enviro
 pio run -e wt32-sc01-plus
 ```
 
-The normal build output is `.pio/build/wt32-sc01-plus/firmware.bin`. The post-build script also makes local versioned files under `releases/v0.9.2-private.1/`, including `ota_browser/SpoolmanScale_v0.9.2-private.1.bin` and a complete `webflasher/` image set. These files are local build artifacts and are ignored by Git. On a private build, the script leaves the root public `manifest.json` untouched and writes the private version only into the local release folder.
+The normal build output is `.pio/build/wt32-sc01-plus/firmware.bin`. The post-build script also makes local versioned files under `releases/v0.9.4-private.1/`, including `ota_browser/SpoolmanScale_v0.9.4-private.1.bin` and a complete `webflasher/` image set. These files are local build artifacts and are ignored by Git. On a private build, the script leaves the root public `manifest.json` untouched and writes the private version only into the local release folder.
 
 To install this private build, manually upload the versioned browser OTA image from the firmware page, or use the generated local web flasher image for a USB installation. A USB installation is needed only when moving from an older partition layout; ordinary firmware OTA keeps the saved settings. This repository does not flash a connected scale automatically.
 
