@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Keep the browser QIDI actions bound to the authenticated QIDI path."""
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+page = (root / "src/web/pages/page_tags.cpp").read_text()
+web_qidi = (root / "src/web/web_qidi_write.cpp").read_text()
+write = (root / "src/services/tag_write.cpp").read_text()
+inspect = (root / "src/services/tag_inspect.cpp").read_text()
+qidi = (root / "src/services/qidi_mifare.cpp").read_text()
+
+assert "onclick=" not in page
+assert "addEventListener('click',writeTag)" in page
+assert "addEventListener('click',eraseTag)" in page
+assert "if(tgQidiKnown)qidiEraseTag();else cfsErase();" in page
+assert "srv.on(\"/api/qidi/erase\", HTTP_POST" in web_qidi
+assert "tagQidiEraseRequest(uid.c_str(), &token)" in web_qidi
+assert "mifareErase(job, uid, request.bytes, nullptr)" in write
+assert "request.overwrite = tagQidiSelectionForUid(uid, existing);" in write
+assert "job.factory_only = !protectedKey;" in qidi
+assert "factory == MIFARE_FACTORY_BLANK" in qidi
+assert "factory != MIFARE_FACTORY_OPENS" in qidi
+assert "qidiMifareRawBlockSnapshot" in inspect
+assert "block_hex" in inspect
+
+print("QIDI read retry, raw block, overwrite, and erase paths are wired")

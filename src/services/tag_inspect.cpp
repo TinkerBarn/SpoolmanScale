@@ -25,6 +25,7 @@
 #include "services/backend.h"
 #include "services/backend_api.h"
 #include "services/material_family.h"
+#include "services/qidi_mifare.h"
 #include "services/spool_color.h"
 #include "services/tag_field.h"
 #include "services/tag_uid.h"
@@ -681,13 +682,20 @@ void tagw::refreshCache(bool force) {
       snapmakerRawJson(chex);
     } else if (!strcmp(cached_info.fmt, "QIDI")) {
       QidiWriteSelection snapshot;
-      if (qidiMifareSnapshot(g_tag.uid_str, snapshot)) {
+      uint8_t block[MIFARE_BLOCK_BYTES];
+      bool protectedKey = false;
+      if (qidiMifareSnapshot(g_tag.uid_str, snapshot) &&
+          qidiMifareRawBlockSnapshot(g_tag.uid_str, block, protectedKey)) {
         const auto record = snapshot.record;
+        char hex[2 * MIFARE_BLOCK_BYTES + 1];
+        for (size_t i = 0; i < MIFARE_BLOCK_BYTES; ++i)
+          snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", block[i]);
         snprintf(cached_raw, sizeof(cached_raw),
-                 "{\"format\":\"QIDI\",\"uid\":\"%s\",\"material_id\":%u,"
-                 "\"color_id\":%u,\"vendor_id\":%u}",
-                 g_tag.uid_str, (unsigned)record.material, (unsigned)record.color,
-                 (unsigned)record.vendor);
+                 "{\"format\":\"QIDI\",\"uid\":\"%s\",\"sector\":1,\"block\":4,"
+                 "\"authentication\":\"%s\",\"block_hex\":\"%s\","
+                 "\"material_id\":%u,\"color_id\":%u,\"vendor_id\":%u}",
+                 g_tag.uid_str, protectedKey ? "QIDI key" : "factory key", hex,
+                 (unsigned)record.material, (unsigned)record.color, (unsigned)record.vendor);
       } else {
         tagInfoJson(&cached_info, cached_raw, sizeof(cached_raw));
       }

@@ -112,8 +112,8 @@ static String body() {
   h += T(STR_W_TAG_LINK);
   h += F("</label>"
          "<div class='inrow' style='margin-top:16px'>"
-         "<button id='tg-btn' onclick='writeTag()' data-ic='wr' disabled></button>"
-         "<button id='tg-erase' class='danger' onclick='eraseTag()' data-ic='rm' disabled>");
+         "<button id='tg-btn' data-ic='wr' disabled></button>"
+         "<button id='tg-erase' class='danger' data-ic='rm' disabled>");
   h += T(STR_W_TAG_ERASE);
   // Binds the tag without writing it: the one way in the browser for a tag
   // that can only be read, and for an NTAG whose contents should stay.
@@ -289,7 +289,7 @@ static String body() {
   h += F(",yesw:");    h += jsStr(T(STR_W_ASK_YES_WRITE));
   h += F(",cancel:");  h += jsStr(T(STR_CANCEL));
   h += F("};"
-         "let tgMaker=false,tgCur='',tgRaw='',tgNew='',tgLinked='',tgUid='',tgBackend='',tgCurI=null,tgNewI=null,tgMatched=null,"
+         "let tgMaker=false,tgQidiKnown=false,tgCur='',tgRaw='',tgNew='',tgLinked='',tgUid='',tgBackend='',tgCurI=null,tgNewI=null,tgMatched=null,"
          "tgBytes=0,tgNeed=0,tgKindCode=0,tgAdds=false,tgState='idle',"
          // The question about a Bambu tag that does not match the spool, asked
          // once per answer the scale gives.
@@ -458,8 +458,8 @@ static String body() {
          ":(tgLinked?M.relink.replace('%s',tgLinked):(cfsOn()?CF.link:''));"
          "b.classList.toggle('busy',tgState==='pending');"
          "if(tgState==='pending'){b.disabled=true;b.textContent=M.busybtn;if(er)er.disabled=true;return;}"
-         "if(ro){b.disabled=true;b.textContent=M.write;if(er)er.disabled=true;return;}"
-         "if(er)er.disabled=tgKindCode===1?!tgCfs.rec:(!tgUid||tgCur=='blank');"
+         "if(ro){b.disabled=true;b.textContent=M.write;if(er)er.disabled=tgKindCode===1?!(tgCfs.rec||tgQidiKnown):true;return;}"
+         "if(er)er.disabled=tgKindCode===1?!(tgCfs.rec||tgQidiKnown):(!tgUid||tgCur=='blank');"
          "if(!tgNew){b.disabled=true;b.textContent=M.write;return;}"
          "if(small){b.disabled=true;b.textContent=M.write;return;}"
          // CFS: the preview's question names the button. Another format on a
@@ -500,7 +500,7 @@ static String body() {
          "function tgPoll(){fetch('/api/tag').then(r=>r.json()).then(d=>{"
          "document.getElementById('tg-uid').textContent="
          "d.uid?(M.onread+' '+d.uid+' ('+d.kind+')'):M.notag;"
-         "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;"
+         "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;tgQidiKnown=!!d.qidiKnown;"
          "document.dispatchEvent(new CustomEvent('qidi-reader',{detail:{uid:tgUid,writable:!!d.qidiWritable}}));"
          "tgBackend=d.backend||'';tgCur=d.content||'';tgRaw=d.raw||'';tgMatched=d.matched;tgAdds=!!d.linkadds;tgMaker=!!d.maker;"
          // A MIFARE tag known to be empty is blank here, as on the device.
@@ -574,7 +574,15 @@ static String body() {
          "if(t.st==1&&!tgT2Tick)tgT2Tick=setTimeout(()=>{tgT2Tick=0;tgPoll();},1000);"
          "if(el.innerHTML!==h)el.innerHTML=h;}"
          "function after(){setTimeout(tgPoll,700);setTimeout(tgPoll,1500);setTimeout(tgPoll,4000);}"
-         "function eraseTag(){if(tgKindCode===1){cfsErase();return;}"
+         "function qidiErasePoll(job,attempt){fetch('/api/qidi/write?job='+job,{cache:'no-store'}).then(r=>r.json()).then(d=>{"
+         "if(d.pending){setTimeout(()=>qidiErasePoll(job,0),900);return;}"
+         "stat(d.ok?'ok':'bad',d.message||M.twref,'');after();})"
+         ".catch(()=>{if(attempt<3){setTimeout(()=>qidiErasePoll(job,attempt+1),900);return;}stat('bad',M.twref,'');});}"
+         "function qidiEraseTag(){const u=tgUid;ask(M.eraseq,M.erase,true,'rm').then(ok=>{if(!ok)return;"
+         "fetch('/api/qidi/erase',{method:'POST',body:u}).then(r=>r.json().then(d=>({ok:r.ok,data:d}))).then(x=>{"
+         "if(!x.ok||!x.data.job){stat('bad',x.data.error||M.twref,'');return;}"
+         "stat('busy',M.queued,M.keep,true);qidiErasePoll(x.data.job,0);}).catch(()=>stat('bad',M.twref,''));});}"
+         "function eraseTag(){if(tgKindCode===1){if(tgQidiKnown)qidiEraseTag();else cfsErase();return;}"
          "ask(tgMaker?M.maker:M.eraseq,M.erase,true,'rm').then(ok=>{if(!ok)return;"
          "fetch('/api/tag/write',{method:'POST',body:'0,2,0'})"
          ".then(r=>r.json()).then(d=>{if(d.ok)stat('busy',M.queued,M.keep,true);else stat('bad',M.twref,'');})"
@@ -614,6 +622,8 @@ static String body() {
          "if(t.dataset.t2=='qidi'){fetch('/api/tag/second',{method:'POST',body:'qidi,'+t.dataset.spool+','+tgUid}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='cancel'){fetch('/api/tag/second',{method:'POST',body:'cancel'}).catch(()=>{});after();}});"
          "document.getElementById('tg-fmt').addEventListener('change',loadPreview);"
+         "document.getElementById('tg-btn').addEventListener('click',writeTag);"
+         "document.getElementById('tg-erase').addEventListener('click',eraseTag);"
          "tgPoll();setInterval(tgPoll,3000);loadSpools();tgSync();});"
          "</script>");
   return h;
@@ -836,6 +846,7 @@ static void routes(WebServer &srv) {
                "\"," + tagLinkPollJson() +
                ",\"linkadds\":" + (tagLinkKeepsOtherTags() ? "true" : "false") +
                ",\"qidiWritable\":" + (tagQidiWritable(tagCachedUid()) ? "true" : "false") +
+               ",\"qidiKnown\":" + (tagQidiKnown(tagCachedUid()) ? "true" : "false") +
                ",\"qidiSecond\":" + (canOfferSecondQidiTag(tagCachedUid()) ? "true" : "false") +
                ",\"maker\":" + (tagOnReaderIsMakersTiger() ? "true" : "false") +
                ",\"matched\":" + spoolJson() +

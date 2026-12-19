@@ -7,7 +7,8 @@ job = (root / "src/services/qidi_mifare.cpp").read_text()
 writer = (root / "src/services/mifare_write.cpp").read_text()
 header = (root / "src/services/mifare_write.h").read_text()
 
-assert "job.factory_only = true;" in job
+assert "job.factory_only = !protectedKey;" in job
+assert "job.own_key = protectedKey ? dataKey : factoryKey;" in job
 assert "bool        factory_only;" in header
 start = writer.index("static bool openFactory(")
 end = writer.index("\nMifareWriteResult mifareWrite(", start)

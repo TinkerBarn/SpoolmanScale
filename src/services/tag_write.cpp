@@ -651,6 +651,9 @@ struct PendingQidiWrite {
   char uid[TAG_UID_STR_LEN_MIFARE + 1];
   uint8_t bytes[4];
   bool link;
+  bool erase;
+  bool overwrite;
+  bool protected_key;
 };
 
 std::mutex qidiWriteMutex;
@@ -706,9 +709,9 @@ TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& out
     logSD("QIDI write: catalog changed during spool lookup");
     return TW_ERR_WRITE;
   }
-  const MifareWriteJob job = qidiMifareJob(selection.record);
+  const MifareWriteJob job = qidiMifareJob(selection.record, request.protected_key);
   uint8_t uid[4];
-  const auto wrote = mifareWrite(job, uid, request.bytes, nullptr, false);
+  const auto wrote = mifareWrite(job, uid, request.bytes, nullptr, request.overwrite);
   tagCacheMarkDirty();
   const auto resultCode = qidiMifareResult(wrote);
   if (resultCode != TW_OK) return resultCode;
@@ -716,6 +719,35 @@ TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& out
   snprintf(outcome.name, sizeof(outcome.name), "%s", spool["filament"]["name"] | "");
   if (request.link) qidiLinkWrittenTag(request, outcome);
   return TW_OK;
+}
+
+TagWriteResult runQidiErase(const PendingQidiWrite& request) {
+  if (request.selection.revision != qidiCatalogRevision(request.selection.model) ||
+      !qidiProfileValid(request.selection.model, request.selection.record)) return TW_ERR_WRITE;
+  const MifareWriteJob job = qidiMifareJob(request.selection.record, request.protected_key);
+  uint8_t uid[4];
+  const auto erased = mifareErase(job, uid, request.bytes, nullptr);
+  tagCacheMarkDirty();
+  const auto code = qidiMifareResult(erased);
+  if (code == TW_OK) tagPendingDone(uid, sizeof(uid));
+  return code;
+}
+
+bool queueQidiJob(PendingQidiWrite request, uint32_t* token) {
+  std::lock_guard<std::mutex> guard(qidiWriteMutex);
+  if (qidiWriteReport.code == TW_BUSY) return false;
+  qidiPreviousToken = qidiWriteToken;
+  qidiPreviousReport = qidiWriteReport;
+  qidiWriteReport = {};
+  qidiWriteReport.code = TW_BUSY;
+  qidiWriteReport.erase = request.erase;
+  qidiWriteReport.fmt = TAG_FMT_QIDI;
+  qidiWriteReport.spool_id = request.spool_id;
+  if (++qidiWriteToken == 0) ++qidiWriteToken;
+  if (token) *token = qidiWriteToken;
+  qidiWriteSlot = request;
+  qidiWriteQueued = true;
+  return true;
 }
 
 bool qidiWriteTick() {
@@ -728,8 +760,9 @@ bool qidiWriteTick() {
   }
   TagWriteReport outcome = {};
   outcome.spool_id = request.spool_id;
+  outcome.erase = request.erase;
   outcome.fmt = TAG_FMT_QIDI;
-  outcome.code = runQidiWrite(request, outcome);
+  outcome.code = request.erase ? runQidiErase(request) : runQidiWrite(request, outcome);
   soundPlay(outcome.code == TW_OK ? SND_WRITE_OK : SND_WRITE_FAIL);
   std::lock_guard<std::mutex> guard(qidiWriteMutex);
   qidiWriteReport = outcome;
@@ -748,30 +781,42 @@ bool tagQidiSelectionForUid(const char* uid, QidiWriteSelection& out) {
          qidiMifareSelection(uid, out);
 }
 
+bool tagQidiKnown(const char* uid) {
+  QidiWriteSelection selection;
+  return tagQidiSelectionForUid(uid, selection);
+}
+
 bool tagQidiWritable(const char* uid) {
   uint8_t bytes[4];
   return uid && !strcmp(tagCachedUid(), uid) && tagCachedKindCode() == TAG_KIND_MIFARE &&
-         qidiMifareUidBytes(uid, bytes) && mifareFactoryBlank(bytes);
+         qidiMifareUidBytes(uid, bytes) &&
+         (mifareFactoryBlank(bytes) || tagQidiKnown(uid));
 }
 
 bool tagWriteRequestQidi(int spool_id, const QidiWriteSelection& selection,
                          const char* uid, bool link, uint32_t* token) {
-  PendingQidiWrite request = {selection, spool_id, {}, {}, link};
+  PendingQidiWrite request = {};
   if (spool_id <= 0 || !qidiMifareUidBytes(uid, request.bytes)) return false;
+  request.selection = selection;
+  request.spool_id = spool_id;
+  request.link = link;
+  QidiWriteSelection existing;
+  request.overwrite = tagQidiSelectionForUid(uid, existing);
+  request.protected_key = request.overwrite && qidiMifareUsesProtectedKey(uid);
   snprintf(request.uid, sizeof(request.uid), "%s", uid);
-  std::lock_guard<std::mutex> guard(qidiWriteMutex);
-  if (qidiWriteReport.code == TW_BUSY) return false;
-  qidiPreviousToken = qidiWriteToken;
-  qidiPreviousReport = qidiWriteReport;
-  qidiWriteReport = {};
-  qidiWriteReport.code = TW_BUSY;
-  qidiWriteReport.fmt = TAG_FMT_QIDI;
-  qidiWriteReport.spool_id = spool_id;
-  if (++qidiWriteToken == 0) ++qidiWriteToken;
-  if (token) *token = qidiWriteToken;
-  qidiWriteSlot = request;
-  qidiWriteQueued = true;
-  return true;
+  return queueQidiJob(request, token);
+}
+
+bool tagQidiEraseRequest(const char* uid, uint32_t* token) {
+  PendingQidiWrite request = {};
+  if (!tagQidiSelectionForUid(uid, request.selection) ||
+      !qidiMifareUidBytes(uid, request.bytes)) return false;
+  request.spool_id = 0;
+  request.erase = true;
+  request.overwrite = true;
+  request.protected_key = qidiMifareUsesProtectedKey(uid);
+  snprintf(request.uid, sizeof(request.uid), "%s", uid);
+  return queueQidiJob(request, token);
 }
 
 bool tagQidiWriteResult(uint32_t token, TagWriteReport& out) {

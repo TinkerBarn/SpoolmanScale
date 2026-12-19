@@ -213,7 +213,9 @@ const TagWriteReport* tagWriteReportData();
 struct QidiWriteSelection;
 bool tagWriteRequestQidi(int spool_id, const QidiWriteSelection& selection,
                          const char* uid, bool link, uint32_t* token = nullptr);
+bool tagQidiEraseRequest(const char* uid, uint32_t* token = nullptr);
 bool tagQidiWritable(const char* uid);
+bool tagQidiKnown(const char* uid);
 bool tagQidiSelectionForUid(const char* uid, QidiWriteSelection& out);
 bool tagQidiLinkSupported();
 bool tagQidiWriteResult(uint32_t token, TagWriteReport& out);

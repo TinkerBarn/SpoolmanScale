@@ -121,7 +121,10 @@ void sendWriteState(WebServer& srv) {
   auto message = tagWriteResultString(report.code);
   if (linkFailed) message = STR_QIDI_LINK_FAILED;
   else if (report.link_http == BACKEND_NOT_SUPPORTED) message = STR_QIDI_LINK_UNSUPPORTED;
-  srv.send(200, JSON, "{\"pending\":false,\"message\":\"" + jsonEsc(T(message)) + "\"}");
+  else if (report.erase && report.code == TW_OK) message = STR_TW_ERASED;
+  srv.send(200, JSON, String("{\"pending\":false,\"ok\":") +
+           (report.code == TW_OK ? "true" : "false") +
+           ",\"message\":\"" + jsonEsc(T(message)) + "\"}");
 }
 
 void addSelect(String& h, const char* id, StringID caption) {
@@ -184,6 +187,16 @@ void writeScript(String& h) {
 }  // namespace
 
 void qidiWriteRoutes(WebServer& srv) {
+  srv.on("/api/qidi/erase", HTTP_POST, [&srv]() {
+    if (!webRequire(srv, GATE_MAINT, T(STR_W_TAG_ERASE))) return;
+    uint32_t token;
+    const String uid = srv.arg("plain");
+    if (!tagQidiEraseRequest(uid.c_str(), &token)) {
+      sendError(srv, 409, STR_TW_ERR_WRITE);
+      return;
+    }
+    srv.send(202, JSON, "{\"job\":" + String(token) + "}");
+  });
   srv.on("/api/qidi/write/profile", HTTP_GET, [&srv]() {
     if (!webRequire(srv, GATE_MAINT, T(STR_QIDI_WRITE))) return;
     sendProfile(srv);

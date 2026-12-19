@@ -21,6 +21,8 @@ constexpr uint8_t FACTORY_KEY[MIFARE_KEY_BYTES] = {0xff, 0xff, 0xff, 0xff, 0xff,
 std::mutex observedMutex;
 char observedUid[UID_STRING_LENGTH + 1];
 QidiWriteSelection observedSelection;
+uint8_t observedBlock[MIFARE_BLOCK_BYTES];
+bool observedProtectedKey = false;
 
 constexpr uint8_t NFC_DATA_KEY[MIFARE_KEY_BYTES] = {0xd3, 0xf7, 0xd3, 0xf7, 0xd3, 0xf7};
 
@@ -29,10 +31,16 @@ bool factoryKey(const uint8_t[4], uint8_t key[MIFARE_KEY_BYTES]) {
   return true;
 }
 
+bool dataKey(const uint8_t[4], uint8_t key[MIFARE_KEY_BYTES]) {
+  memcpy(key, NFC_DATA_KEY, sizeof(NFC_DATA_KEY));
+  return true;
+}
+
 bool ownRecord(const uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES]) {
   QidiRecord record;
-  return qidiDecodeRecord(blocks[0], record) == QidiRecordStatus::Decoded &&
-         qidiProfileValid(MODEL, record);
+  const auto status = qidiDecodeRecord(blocks[0], record);
+  return status == QidiRecordStatus::Blank ||
+         (status == QidiRecordStatus::Decoded && qidiProfileValid(MODEL, record));
 }
 
 bool readForumBlock(const uint8_t uid[4], const char* uid_str, uint8_t (&block)[MIFARE_BLOCK_BYTES]) {
@@ -71,14 +79,14 @@ void fillTag(const uint8_t uid[4], const char* uid_str, QidiRecord record) {
 }
 }
 
-MifareWriteJob qidiMifareJob(QidiRecord record) {
+MifareWriteJob qidiMifareJob(QidiRecord record, bool protectedKey) {
   MifareWriteJob job = {};
   job.label = "QIDI";
   job.sector = QIDI_RECORD_SECTOR;
   job.data_blocks = 1;
-  job.own_key = factoryKey;
+  job.own_key = protectedKey ? dataKey : factoryKey;
   job.is_own_record = ownRecord;
-  job.factory_only = true;
+  job.factory_only = !protectedKey;
   job.family = TAG_FAMILY_UNKNOWN;
   qidiEncodeRecord(record, job.data[0]);
   return job;
@@ -100,17 +108,22 @@ bool qidiMifareUidBytes(const char* uid, uint8_t (&bytes)[4]) {
 bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
   uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
   if (factory == MIFARE_FACTORY_REFUSED) factory = mifareProbeFactory(uid, uid_str);
-  const bool protectedRead = factory == MIFARE_FACTORY_REFUSED;
-  if (protectedRead) {
+  if (factory == MIFARE_FACTORY_BLANK) return false;
+  bool protectedRead = factory != MIFARE_FACTORY_OPENS;
+  bool haveBlock = false;
+  if (!protectedRead && mifareFactoryHeld(uid, blocks) &&
+      mifareBlockIsBlank(blocks[1]) && mifareBlockIsBlank(blocks[2])) haveBlock = true;
+  if (haveBlock) {
+    QidiRecord factoryRecord;
+    haveBlock = qidiDecodeRecord(blocks[0], factoryRecord) == QidiRecordStatus::Decoded;
+  }
+  if (!haveBlock) {
+    protectedRead = true;
     if (!readForumBlock(uid, uid_str, blocks[0])) return false;
-  } else {
-    if (factory != MIFARE_FACTORY_OPENS || !mifareFactoryHeld(uid, blocks) ||
-        !mifareBlockIsBlank(blocks[1]) || !mifareBlockIsBlank(blocks[2])) return false;
   }
   QidiRecord record;
-  const auto decoded = protectedRead
-      ? qidiDecodeAuthenticatedRecord(blocks[0], record)
-      : qidiDecodeRecord(blocks[0], record);
+  const auto decoded = protectedRead ? qidiDecodeAuthenticatedRecord(blocks[0], record)
+                                     : qidiDecodeRecord(blocks[0], record);
   if (decoded != QidiRecordStatus::Decoded) return false;
   // A factory key is used by many plain MIFARE applications. Require a known
   // profile before interpreting its data as QIDI.
@@ -127,6 +140,8 @@ bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
   std::lock_guard<std::mutex> guard(observedMutex);
   snprintf(observedUid, sizeof(observedUid), "%s", uid_str);
   observedSelection = {MODEL, record, revision};
+  memcpy(observedBlock, blocks[0], sizeof(observedBlock));
+  observedProtectedKey = protectedRead;
   g_tag_ready = true;
   return true;
 }
@@ -136,6 +151,20 @@ bool qidiMifareSnapshot(const char* uid, QidiWriteSelection& out) {
   if (!uid || !*uid || strcmp(observedUid, uid)) return false;
   out = observedSelection;
   return true;
+}
+
+bool qidiMifareRawBlockSnapshot(const char* uid, uint8_t (&block)[MIFARE_BLOCK_BYTES],
+                                bool& protectedKey) {
+  std::lock_guard<std::mutex> guard(observedMutex);
+  if (!uid || !*uid || strcmp(observedUid, uid)) return false;
+  memcpy(block, observedBlock, sizeof(observedBlock));
+  protectedKey = observedProtectedKey;
+  return true;
+}
+
+bool qidiMifareUsesProtectedKey(const char* uid) {
+  std::lock_guard<std::mutex> guard(observedMutex);
+  return uid && *uid && !strcmp(observedUid, uid) && observedProtectedKey;
 }
 
 bool qidiMifareSelection(const char* uid, QidiWriteSelection& out) {
