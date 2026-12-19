@@ -55,3 +55,7 @@ To recover, manually install a previously built firmware image. Keep the corresp
 ## Source and attribution
 
 Upstream source: [Niko11111/SpoolmanScale](https://github.com/Niko11111/SpoolmanScale). The U1 integration retains its own setup and attribution notes in [README-U1.md](README-U1.md). The firmware keeps the upstream license and existing credits; see [LICENSE](LICENSE) and [README.md](README.md).
+
+## QIDI Plus 4 tags
+
+See the [QIDI setup and tag workflow](docs/qidi/usage.md), the [source comparison](docs/qidi/source-comparison.md), and the [device test plan](docs/qidi/hardware-validation.md).

@@ -17,6 +17,30 @@ void tagUidNormalize(const char* in, char* out, size_t out_len) {
   out[o] = '\0';
 }
 
+bool tagUidColonFormat(const char* hex, char* out, size_t out_len) {
+  if (!out || !out_len) return false;
+  out[0] = '\0';
+  if (!hex) return false;
+  const size_t digits = strlen(hex);
+  if (!digits || digits % 2 || digits + digits / 2 > out_len) return false;
+  for (size_t i = 0; i < digits; ++i) {
+    if (!isxdigit(static_cast<unsigned char>(hex[i]))) return false;
+  }
+  size_t end = 0;
+  for (size_t i = 0; i < digits; ++i) {
+    if (i && i % 2 == 0) out[end++] = ':';
+    out[end++] = static_cast<char>(toupper(static_cast<unsigned char>(hex[i])));
+  }
+  out[end] = '\0';
+  return true;
+}
+
+bool tagUidInSpoolExtra(const char* key, const char* value, const char* uid) {
+  // The drying timestamp is never a binding. Every other text field can
+  // have been used by third-party readers, with one UID or a list of UIDs.
+  return key && *key && strcmp(key, "last_dried") != 0 && cardUidsContain(value, uid);
+}
+
 bool cardUidsContain(const char* card_uids_raw, const char* uid) {
   if (!card_uids_raw || !card_uids_raw[0] || !uid || !uid[0]) return false;
 

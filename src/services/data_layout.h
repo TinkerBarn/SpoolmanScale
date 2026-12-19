@@ -37,8 +37,10 @@
 #define DATA_CLIMATE_DAYS_BYTES      (16UL * 1024UL)
 #define DATA_CLIMATE_TODAY_OFFSET    0xA0000UL
 #define DATA_CLIMATE_TODAY_BYTES     (4UL * 1024UL)
-// Everything above is free up to the logos at the end.
-#define DATA_FIXED_END               (DATA_CLIMATE_TODAY_OFFSET + DATA_CLIMATE_TODAY_BYTES)
+#define DATA_QIDI_CATALOG_OFFSET     0xA4000UL
+#define DATA_QIDI_CATALOG_BYTES      (96UL * 1024UL)
+// Everything after the fixed regions is free up to the logos at the end.
+#define DATA_FIXED_END               (DATA_QIDI_CATALOG_OFFSET + DATA_QIDI_CATALOG_BYTES)
 #define DATA_LABEL_LOGO_BYTES        (256UL * 1024UL)
 #define DATA_LABEL_LOGO_OFFSET       (DATA_PARTITION_MIN_BYTES - DATA_LABEL_LOGO_BYTES)
 
@@ -62,6 +64,9 @@ static_assert(DATA_FILAMENT_INDEX_OFFSET + DATA_FILAMENT_INDEX_BYTES <= DATA_CLI
               "filament index runs into the climate days");
 static_assert(DATA_CLIMATE_DAYS_OFFSET + DATA_CLIMATE_DAYS_BYTES <= DATA_CLIMATE_TODAY_OFFSET,
               "climate days run into the day being collected");
+static_assert(DATA_REGION_OK(DATA_QIDI_CATALOG_OFFSET, DATA_QIDI_CATALOG_BYTES), "QIDI catalog on sectors");
+static_assert(DATA_CLIMATE_TODAY_OFFSET + DATA_CLIMATE_TODAY_BYTES <= DATA_QIDI_CATALOG_OFFSET,
+              "climate checkpoint runs into the QIDI catalog");
 static_assert(DATA_REGION_OK(DATA_LABEL_LOGO_OFFSET, DATA_LABEL_LOGO_BYTES), "label logos on sectors");
 static_assert(DATA_FIXED_END <= DATA_LABEL_LOGO_OFFSET, "the fixed regions run into the label logos");
 static_assert(DATA_LABEL_LOGO_OFFSET + DATA_LABEL_LOGO_BYTES <= DATA_PARTITION_MIN_BYTES,

@@ -8,9 +8,14 @@
 #include "app/deferred_actions.h"
 #include "hardware/sd_logger.h"
 #include "services/cfs_offer.h"
+#include "services/tag_link.h"
 #include "services/tag_write.h"
 #include "services/user_options.h"
 #include "tigertag/tigertag_tag.h"
+#include "qidi_write_popup.h"
+#include "info_popup.h"
+#include "second_tag_popup.h"
+#include "spool_id_pad.h"
 #include "tag_write_popup.h"
 #include "theme.h"
 #include "ui_common.h"
@@ -53,6 +58,7 @@
 #define TV_BTN_Y        246
 #define TV_BTN_H        UI_TOUCH_MIN
 #define TV_BTN_W        ((TV_BOX_W - 3 * TV_PAD) / 2)
+#define TV_BTN_THREE_W  ((TV_BOX_W - 4 * TV_PAD) / 3)
 
 // The format, on the left of the header where More Info keeps its status: it
 // is how the tag is written, not what the spool is, so it sits apart from the
@@ -69,6 +75,8 @@
 static lv_obj_t* s_view = nullptr;
 static bool s_erase_pending = false;
 static bool s_write_pending = false;
+static bool s_qidi_pending = false;
+static char s_qidi_target[26] = "";
 
 // What the card was built from. Taken on every pass and compared whole, and
 // the card is built again when anything in it differs: a tag put down or
@@ -81,6 +89,7 @@ struct Shown {
   TagInfo  info;
   bool     reader_ok;
   bool     found;
+  bool     qidi_writable;
   int      spool_id;
   char     spool_name[32];
 };
@@ -103,6 +112,7 @@ static void snapshot(Shown* s) {
   snprintf(s->info.fmt, sizeof(s->info.fmt), "%s", shown);
   s->reader_ok = nfc_ok;
   s->found     = sm_found && sm_id > 0;
+  s->qidi_writable = tagQidiWritable(s->uid);
   s->spool_id  = s->found ? sm_id : 0;
   if (s->found) snprintf(s->spool_name, sizeof(s->spool_name), "%s", sm_filament_name);
 }
@@ -112,6 +122,7 @@ bool isTagViewOpen() { return s_view != nullptr; }
 void closeTagView() {
   s_erase_pending = false;
   s_write_pending = false;
+  s_qidi_pending = false;
   releaseScreen(&s_view);
 }
 
@@ -124,6 +135,7 @@ static void dropView() {
 static void closeCb(lv_event_t* e)  { closeTagView(); }
 static void eraseCb(lv_event_t* e)  { s_erase_pending = true; }
 static void writeCb(lv_event_t* e)  { s_write_pending = true; }
+static void qidiCb(lv_event_t* e)   { s_qidi_pending = true; }
 
 // ---- pieces --------------------------------------------------
 
@@ -452,12 +464,13 @@ static void buildGrid(lv_obj_t* box, const Shown& s) {
   place(g, T(STR_W_TAG_TRAY), i.tray_uuid, true);
 }
 
-static lv_obj_t* button(lv_obj_t* box, int x, const char* text, bool danger,
+struct ButtonSlot { int x; int width; };
+static lv_obj_t* button(lv_obj_t* box, ButtonSlot slot, const char* text, bool danger,
                         bool enabled, lv_event_cb_t cb) {
   lv_obj_t* b = lv_btn_create(box);
   if (!b) return nullptr;
-  lv_obj_set_size(b, TV_BTN_W, TV_BTN_H);
-  lv_obj_set_pos(b, x, TV_BTN_Y);
+  lv_obj_set_size(b, slot.width, TV_BTN_H);
+  lv_obj_set_pos(b, slot.x, TV_BTN_Y);
   lv_obj_set_style_radius(b, UI_RADIUS_BTN, 0);
   lv_obj_set_style_shadow_width(b, 0, 0);
   // Standing but inert rather than hidden: the button says why it cannot be
@@ -479,7 +492,7 @@ static lv_obj_t* button(lv_obj_t* box, int x, const char* text, bool danger,
   if (!enabled) lv_obj_set_style_text_color(l, lv_color_hex(UI_COL_CAPTION), 0);
   lv_obj_set_style_text_font(l, UI_FONT_BODY, 0);
   lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-  oneLine(l, TV_BTN_W - 2 * TV_PAD, UI_FONT_BODY);
+  oneLine(l, slot.width - 2 * TV_PAD, UI_FONT_BODY);
   lv_obj_center(l);
   // Red with its edge says "destroys" (Erase), which the dark fill alone did
   // not: it read as switched off (Nikolai, 25.09.2026).
@@ -506,9 +519,18 @@ static void buildButtons(lv_obj_t* box, const Shown& s) {
 
   const bool cfs = cfsWritableShown(s);
   if (s.kind != TAG_KIND_NTAG && !cfs) {
+    if (s.qidi_writable) {
+      button(box, {TV_PAD, TV_BTN_W}, T(STR_QIDI_WRITE), false, true, qidiCb);
+      return;
+    }
+    const bool qidi = !strcmp(s.info.fmt, "QIDI");
+    if (s.found && qidi && canOfferSecondQidiTag(s.uid)) {
+      button(box, {TV_PAD, TV_BTN_W}, T(STR_TAG2_TITLE), false, true, qidiCb);
+      return;
+    }
     lv_obj_t* l = lv_label_create(box);
     if (!l) return;
-    lv_label_set_text(l, T(STR_TW_ERR_NOT_NTAG));
+    lv_label_set_text(l, T(qidi ? STR_QIDI_SELECT_PROFILE : STR_TW_ERR_NOT_NTAG));
     lv_obj_set_style_text_color(l, lv_color_hex(UI_COL_CAPTION), 0);
     lv_obj_set_style_text_font(l, UI_FONT_BODY, 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, TV_BTN_Y + (TV_BTN_H - lv_font_get_line_height(UI_FONT_BODY)) / 2);
@@ -520,7 +542,9 @@ static void buildButtons(lv_obj_t* box, const Shown& s) {
   const bool erasable = strcmp(s.info.fmt, "blank") != 0;
   char erase[32];
   snprintf(erase, sizeof(erase), LV_SYMBOL_TRASH " %s", T(STR_TW_BTN_ERASE));
-  button(box, TV_PAD, erase, true, erasable, eraseCb);
+  const bool qidi = cfs && s.qidi_writable;
+  const int width = qidi ? TV_BTN_THREE_W : TV_BTN_W;
+  button(box, {TV_PAD, width}, erase, true, erasable, eraseCb);
 
   // The same floor the question after a link keeps: an NDEF record does not
   // fit an NTAG213, and offering it there only ends in "needs 176 bytes".
@@ -530,7 +554,8 @@ static void buildButtons(lv_obj_t* box, const Shown& s) {
   if (!s.found)  copyT(write, sizeof(write), STR_TV_NOSPOOL);
   else if (!fits) copyT(write, sizeof(write), STR_TV_TOOSMALL);
   else            snprintf(write, sizeof(write), T(STR_TV_WRITE), s.spool_id);
-  button(box, TV_PAD + TV_BTN_W + TV_PAD, write, false, s.found && fits, writeCb);
+  button(box, {2 * TV_PAD + width, width}, write, false, s.found && fits, writeCb);
+  if (qidi) button(box, {3 * TV_PAD + 2 * width, width}, T(STR_QIDI_WRITE), false, true, qidiCb);
 }
 
 // The CFS question for the tag on the card, in the words that fit what is on
@@ -540,6 +565,31 @@ static void buildButtons(lv_obj_t* box, const Shown& s) {
 // Loop only: the check asks the backend.
 static void askCfsWrite(int spool_id, const Shown& s) {
   showTagWriteAskPopupFmt(spool_id, TAG_FMT_CREALITY, cfsAskFor(spool_id, s.uid, s.info.fmt));
+}
+
+static void qidiSpoolPicked(int spool_id) {
+  showQidiWritePopup(spool_id, s_qidi_target, true);
+}
+
+static void openQidiAction(const Shown& s) {
+  if (!strcmp(s.info.fmt, "QIDI")) {
+    showSecondTagPopup(s.spool_id, s.uid);
+    return;
+  }
+  if (s.found) {
+    const int owner = tagLinkCheckOwner(s.spool_id, s.uid, true);
+    if (owner == 200) {
+      showQidiWritePopup(s.spool_id, s.uid, false);
+      return;
+    }
+    if (owner != 404) {
+      logSDf("QIDI tag view: spool=%d UID ownership result=%d", s.spool_id, owner);
+      showInfoPopup(STR_TW_FAILED, STR_W_TL_FAILED, INFO_WARN);
+      return;
+    }
+  }
+  snprintf(s_qidi_target, sizeof(s_qidi_target), "%s", s.uid);
+  showSpoolIdPad(qidiSpoolPicked, nullptr, false, s_qidi_target);
 }
 
 static void build() {
@@ -607,6 +657,7 @@ void handleTagViewDeferredActions() {
   if (!s_view) {
     s_erase_pending = false;
     s_write_pending = false;
+    s_qidi_pending = false;
     return;
   }
 
@@ -627,6 +678,12 @@ void handleTagViewDeferredActions() {
     logSDf("TAGVIEW: write asked, spool %d", id);
     if (id > 0 && s_shown.kind == TAG_KIND_MIFARE) askCfsWrite(id, s_shown);
     else if (id > 0)                               showTagWriteAskPopup(id);
+    return;
+  }
+  if (s_qidi_pending) {
+    s_qidi_pending = false;
+    dropView();
+    openQidiAction(s_shown);
     return;
   }
 

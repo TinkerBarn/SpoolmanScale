@@ -1,5 +1,12 @@
 # Private firmware changelog
 
+## Unreleased
+
+- Add QIDI Plus 4 tag reading, blank tag writing and readback verification.
+- Add the embedded Plus 4 catalog, web catalog updates, and QIDI profile selection.
+- Reuse the Spoolman UID workflow for two tags on a spool without changing its filament metadata.
+- Device acceptance remains pending. See the [QIDI hardware test plan](docs/qidi/hardware-validation.md).
+
 ## v0.9.4-private.1 - 2026-12-18
 
 Base: upstream `dev`, `v0.9.4-beta.7` (`db3eda89b2b9a1cdc7defa74f13ac7f2d5a04447`). Upstream stable is `v0.9.3`.

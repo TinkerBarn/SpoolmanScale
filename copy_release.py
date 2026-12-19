@@ -30,7 +30,14 @@ def copy_release_files(source, target, env):
     print(f"copy_release: version = {version}")
 
     # Ordnerstruktur anlegen
-    release_base    = os.path.join(project_dir, "releases", version)
+    release_dir = version
+    if private_build:
+        requested = os.environ.get("SPOOLMAN_PRIVATE_RELEASE_DIR", "")
+        if requested:
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", requested):
+                raise ValueError("SPOOLMAN_PRIVATE_RELEASE_DIR must be a single directory name")
+            release_dir = requested
+    release_base    = os.path.join(project_dir, "releases", release_dir)
     webflasher_dir  = os.path.join(release_base, "webflasher")
     ota_github_dir  = os.path.join(release_base, "ota_github")
     ota_browser_dir = os.path.join(release_base, "ota_browser")
@@ -110,6 +117,6 @@ def copy_release_files(source, target, env):
             json.dump(manifest, f, indent=2)
         print(f"copy_release: manifest.json version -> {version}")
 
-    print(f"copy_release: done -> releases/{version}/")
+    print(f"copy_release: done -> releases/{release_dir}/")
 
 env.AddPostAction("buildprog", copy_release_files)

@@ -40,6 +40,18 @@ int main() {
   // The unlink compares a single value with the same rule.
   assert(cardUidsContain("\"049441BBD12A81\"", "04:94:41:BB:D1:2A:81"));
   assert(!cardUidsContain("F6FF8C41070B44AD9AEACBD729C14D00", "6B:EF:96:FF"));
+  char formatted[12];
+  assert(tagUidColonFormat("aabbccdd", formatted, sizeof(formatted)));
+  assert(!strcmp(formatted, "AA:BB:CC:DD"));
+  assert(cardUidsContain("12:34:56:78,AA:BB:CC:DD", "AABBCCDD"));
+  assert(!cardUidsContain("00:AA:BB:CC:DD:11:22", "AABBCCDD"));
+  assert(!tagUidColonFormat("AABBCCDD", formatted, 11));
+  assert(!tagUidColonFormat("aabbccdg", formatted, sizeof(formatted)));
+  assert(tagUidInSpoolExtra("rfid_tag", "\"aa:bb:cc:dd\"", "AABBCCDD"));
+  assert(tagUidInSpoolExtra("custom_reader", "00:11:22:33,AA-BB-CC-DD", "AABBCCDD"));
+  assert(!tagUidInSpoolExtra("custom_reader", "00:AA:BB:CC:DD:11:22", "AABBCCDD"));
+  assert(!tagUidInSpoolExtra("last_dried", "AABBCCDD", "AABBCCDD"));
+  assert(!tagUidInSpoolExtra("rfid_tag", nullptr, "AABBCCDD"));
   return 0;
 }
 '''

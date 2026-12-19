@@ -52,6 +52,13 @@ int main() {
   assert(!tag2BambuOtherSpool("", a, false));
   // A cut tray uuid is no tray uuid.
   assert(!tag2BambuOtherSpool("D12461A8", a, false));
+
+  // The QIDI second-tag flow must wait for a different physically held UID.
+  assert(tag2Distinct("24CE0476", "24CE0477", true));
+  assert(!tag2Distinct("24CE0476", "24CE0476", true));
+  assert(!tag2Distinct("24CE0476", "24CE0477", false));
+  assert(!tag2Distinct("24CE0476", "", true));
+  assert(!tag2Distinct("", "24CE0477", true));
   return 0;
 }
 """

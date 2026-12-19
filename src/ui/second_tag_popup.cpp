@@ -10,11 +10,16 @@
 #include "hardware/sd_logger.h"
 // Before lang.h: it pulls in ArduinoJson, whose templates T() would rewrite.
 #include "services/tag_spool_match.h"
+#include "services/qidi_record.h"
+#include "services/tag_link.h"
+#include "services/tag_write.h"
 #include "lang.h"
 #include "services/http_progress.h"
 #include "services/tag_field.h"
 #include "services/tag_uid.h"
 #include "ui/second_tag_rules.h"
+#include "ui/info_popup.h"
+#include "ui/tag_busy_popup.h"
 #include "ui/spool_flow.h"
 #include "ui_common.h"
 #include "ui/theme.h"
@@ -37,6 +42,9 @@ static lv_coord_t s_fill_full   = 0;    // the fill's full width, inside the but
 static int  s_spool_id    = 0;
 static bool s_link_pending = false;
 static bool s_close_pending = false;
+static bool s_qidi = false;
+static QidiWriteSelection s_qidi_selection{};
+static uint32_t s_qidi_job = 0;
 
 // The tag that was just linked, normalised, and the one that turned up after
 // it. Comparing normalised is what makes putting the same tag back a non
@@ -92,13 +100,14 @@ static unsigned long s_opened_ms    = 0;
 static uint32_t      s_opened_stall = 0;
 static int           s_last_shown_s = -1;
 
-bool isSecondTagPopupOpen() { return scr_tag2 != nullptr; }
+bool isSecondTagPopupOpen() { return scr_tag2 || s_qidi_job; }
 
 bool secondTagExpectsBambu() { return scr_tag2 && s_first_bambu && !s_close_pending; }
 
 static SecondTagState s_state = T2_IDLE;
 static unsigned long  s_state_ms = 0;
 static int  s_web_start_id = 0;
+static char s_web_first_uid[CARD_UIDS_MAX] = "";
 static bool s_web_cancel   = false;
 
 static void setState(SecondTagState st) {
@@ -107,7 +116,17 @@ static void setState(SecondTagState st) {
 }
 
 void secondTagLinked(bool ok) { setState(ok ? T2_OK : T2_FAILED); }
-void secondTagWebStart(int spool_id) { if (spool_id > 0) s_web_start_id = spool_id; }
+void secondTagWebStart(int spool_id) {
+  if (spool_id <= 0) return;
+  s_web_first_uid[0] = '\0';
+  s_web_start_id = spool_id;
+}
+
+void secondTagWebStartQidi(int spool_id, const char* uid) {
+  if (spool_id <= 0 || !uid || strlen(uid) != TAG_UID_STR_LEN_MIFARE) return;
+  snprintf(s_web_first_uid, sizeof(s_web_first_uid), "%s", uid);
+  s_web_start_id = spool_id;
+}
 void secondTagWebCancel() { s_web_cancel = true; }
 
 static void closeSecondTagPopup() {
@@ -140,6 +159,7 @@ SecondTagReport secondTagReport() {
   r.spool_id = s_spool_id;
   r.seconds_left = scr_tag2 ? remainingSeconds() : 0;
   r.age_ms = millis() - s_state_ms;
+  r.qidi = s_qidi;
   return r;
 }
 
@@ -194,7 +214,7 @@ static void sayOtherSpool(const char* now) {
   lv_obj_set_style_text_color(lbl_tag2_prompt, lv_color_hex(UI_COL_WARN), 0);
 }
 
-void showSecondTagPopup(int spool_id, const char* first_uid) {
+static void openSecondTagPopup(int spool_id, const char* first_uid) {
   closeSecondTagPopup();
 
   s_spool_id      = spool_id;
@@ -266,7 +286,7 @@ void showSecondTagPopup(int spool_id, const char* first_uid) {
   lv_obj_align(lbl_spool, LV_ALIGN_TOP_MID, 0, UI_CARD_TEXT_Y);
 
   lv_obj_t *lbl_prompt = lv_label_create(box);
-  lv_label_set_text(lbl_prompt, T(STR_TAG2_PROMPT));
+  lv_label_set_text(lbl_prompt, T(s_qidi ? STR_QIDI_SECOND_PROMPT : STR_TAG2_PROMPT));
   lv_obj_set_style_text_color(lbl_prompt, lv_color_hex(UI_COL_INK_2), 0);
   lv_obj_set_style_text_font(lbl_prompt, UI_FONT_BODY, 0);
   lv_obj_set_style_text_align(lbl_prompt, LV_TEXT_ALIGN_CENTER, 0);
@@ -331,16 +351,94 @@ void showSecondTagPopup(int spool_id, const char* first_uid) {
          (unsigned long)(SECOND_TAG_COUNTDOWN_MS / 1000));
 }
 
+bool canOfferSecondQidiTag(const char* uid) {
+  QidiWriteSelection selection{};
+  return tagQidiSelectionForUid(uid, selection) && selection.record.vendor == QIDI_VENDOR_ID;
+}
+
+void showSecondQidiTagPopup(int spool_id, const char* first_uid, const QidiWriteSelection& selection) {
+  if (isSecondTagPopupOpen()) return;
+  if (selection.record.vendor != QIDI_VENDOR_ID) {
+    setState(T2_FAILED);
+    showInfoPopup(STR_TAG2_FAILED, STR_QIDI_SELECT_PROFILE, INFO_WARN);
+    return;
+  }
+  if (!tagQidiLinkSupported()) {
+    showInfoPopup(STR_TAG2_FAILED, STR_QIDI_LINK_UNSUPPORTED, INFO_WARN);
+    return;
+  }
+  s_qidi_selection = selection;
+  s_qidi = true;
+  openSecondTagPopup(spool_id, first_uid);
+}
+
+void showSecondTagPopup(int spool_id, const char* first_uid) {
+  if (s_qidi_job) return;
+  if (tagQidiSelectionForUid(first_uid, s_qidi_selection)) {
+    showSecondQidiTagPopup(spool_id, first_uid, s_qidi_selection);
+    return;
+  }
+  if (!strcmp(tagCachedInfo()->fmt, "QIDI")) {
+    showInfoPopup(STR_TAG2_FAILED, STR_QIDI_SELECT_PROFILE, INFO_WARN);
+    return;
+  }
+  s_qidi = false;
+  openSecondTagPopup(spool_id, first_uid);
+}
+
+static void tickSecondQidiTag(const char* normalized) {
+  const bool ready = tag2Distinct(s_first_uid, normalized, tag_present) && tagQidiWritable(g_tag.uid_str);
+  if (!ready && remainingSeconds() == 0) {
+    s_close_pending = true;
+    setState(T2_EXPIRED);
+    return;
+  }
+  if (!ready) return;
+
+  char target[sizeof(g_tag.uid_str)];
+  snprintf(target, sizeof(target), "%s", g_tag.uid_str);
+  const int owner = tagLinkCheckOwner(s_spool_id, s_first_uid, true);
+  closeSecondTagPopup();
+  if (owner != 200) {
+    logSDf("QIDI second tag: first UID ownership not confirmed, spool=%d result=%d", s_spool_id, owner);
+    setState(T2_FAILED);
+    showInfoPopup(STR_TAG2_FAILED, STR_W_TL_FAILED, INFO_WARN);
+    return;
+  }
+  const bool queued = tagWriteRequestQidi(s_spool_id, s_qidi_selection, target, true, &s_qidi_job);
+  setState(queued ? T2_LINKING : T2_FAILED);
+  if (queued) tagBusyShow(false, true);
+  else showInfoPopup(STR_TAG2_FAILED, STR_TW_BUSY_WRITE, INFO_WARN);
+}
+
+static void finishSecondQidiTag() {
+  TagWriteReport result{};
+  const bool known = tagQidiWriteResult(s_qidi_job, result);
+  if (known && result.code == TW_BUSY) return;
+  s_qidi_job = 0;
+  tagBusyHide();
+  const bool verified = known && result.code == TW_OK;
+  const bool linked = verified && result.link == TAG_LINK_OK;
+  setState(linked ? T2_OK : (verified ? T2_QIDI_LINK_FAILED : T2_FAILED));
+  if (linked) showInfoPopup(STR_TAG2_LINKED, STR_TAG2_LINKED_INFO, INFO_DONE);
+  else if (verified) showInfoPopup(STR_TW_OK, STR_QIDI_LINK_FAILED, INFO_WARN);
+  else showInfoPopup(STR_TW_FAILED, tagWriteResultString(result.code), INFO_WARN);
+}
+
 void handleSecondTagDeferredActions() {
+  if (s_qidi_job) finishSecondQidiTag();
   // Asked for from the browser. The same question the scale asks after a
   // link, for the spool that is on it and the tag that is on the reader.
   if (s_web_start_id) {
     const int id = s_web_start_id;
     s_web_start_id = 0;
-    if (!scr_tag2 && tag_present && sm_found && sm_id == id) {
+    QidiWriteSelection selection{};
+    const bool matchingQidi = !s_web_first_uid[0] || tagQidiSelectionForUid(s_web_first_uid, selection);
+    s_web_first_uid[0] = '\0';
+    if (!isSecondTagPopupOpen() && tag_present && sm_found && sm_id == id && matchingQidi) {
       logSDf("TAG2: asked for from the browser, spool %d", id);
       showSecondTagPopup(id, g_tag.uid_str);
-    } else if (!scr_tag2) {
+    } else if (!isSecondTagPopupOpen()) {
       logSDf("TAG2: browser asked for spool %d, but the scale shows %d", id, sm_id);
       s_spool_id = id;
       setState(T2_FAILED);
@@ -369,6 +467,14 @@ void handleSecondTagDeferredActions() {
     // target of this question away with it.
     char now[CARD_UIDS_MAX];
     tagUidNormalize(g_tag.uid_str, now, sizeof(now));
+    if (s_qidi) {
+      tickSecondQidiTag(now);
+      if (s_close_pending) {
+        s_close_pending = false;
+        closeSecondTagPopup();
+      }
+      return;
+    }
     //
     // A new UID is not yet an answer. g_tag.uid_str is written on the first
     // read attempt, before the scale knows whether the chip opens with the

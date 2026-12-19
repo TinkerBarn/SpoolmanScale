@@ -15,6 +15,11 @@ enum Tag2Step : uint8_t {
   T2S_OTHER_SPOOL, // a Bambu chip of another spool: not linked, said on the card
 };
 
+// Both UIDs have already been normalized by the reader flow.
+inline bool tag2Distinct(const char* first_uid, const char* present_uid, bool present) {
+  return present && first_uid[0] && present_uid[0] && strcmp(first_uid, present_uid) != 0;
+}
+
 // Whether a chip that opened with the Bambu keys belongs to another spool.
 // Both chips of one Bambu spool carry the same tray uuid, so two of them
 // settle it - two spools of the same filament side by side included. With

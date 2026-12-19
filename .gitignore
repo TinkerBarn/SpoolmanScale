@@ -58,3 +58,13 @@ images/images_not_for_github/
 !.gitignore
 !dev-infra/
 !dev-infra/**
+
+# Original Plus 4 catalog and source notes for the private QIDI build.
+!data/
+!data/qidi/
+!data/qidi/plus4_officiall_filas_list.cfg
+!docs/
+!docs/qidi/
+!docs/qidi/source-comparison.md
+!docs/qidi/usage.md
+!docs/qidi/hardware-validation.md

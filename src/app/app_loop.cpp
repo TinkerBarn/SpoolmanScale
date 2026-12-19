@@ -150,6 +150,7 @@
 #include "ui/system_screen.h"
 #include "ui/tag_display.h"
 #include "ui/tag_view.h"
+#include "ui/qidi_write_popup.h"
 #include "ui/weight_format.h"
 #include "lang.h"
 #include "ui/theme.h"
@@ -1246,6 +1247,7 @@ void appLoop() {
   handleAmsViewDeferredActions();
   handleAmsDetailDeferredActions();
   handleTagViewDeferredActions();
+  handleQidiWritePopupDeferredActions();
   // A request found no server, see server_reach.h. After every handler above,
   // so the popup comes up over whatever the failed action left on screen, and
   // the header badge turns red now instead of on the next health check. An
@@ -1434,7 +1436,9 @@ void appLoop() {
   // Showing it is the confirmation that matters - the browser reports the
   // write, but the scale kept displaying whatever was there before.
   // A link from the tag page that wrote nothing ends the same way.
-  int linked_id = tagWriteTakeLinkedSpool();
+  TagFormat linked_format = TAG_FMT_ACE;
+  int linked_id = tagWriteTakeLinkedSpool(&linked_format);
+  const bool qidi_link = linked_id && linked_format == TAG_FMT_QIDI;
   if (!linked_id) linked_id = tagLinkTakeLinkedSpool();
   if (linked_id) {
     if (!isSpoolFlowIdInputOpen() && !isSpoolFlowLinkEntryOpen() &&
@@ -1445,7 +1449,7 @@ void appLoop() {
       backendCanHoldSecondTag();
       tagLookupForget();
       querySpoolmanById(linked_id);
-      spoolFlowAskSecondTag(linked_id);
+      if (!qidi_link) spoolFlowAskSecondTag(linked_id);
     }
   }
   if (show_system_pending) {

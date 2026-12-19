@@ -19,6 +19,7 @@ enum TagFormat : uint8_t {
   // TigerTag: raw pages 4 to 0x27 of an NTAG with 144 bytes or more, read by
   // the TigerTag apps, scales and the printers that speak it.
   TAG_FMT_TIGERTAG = 5,
+  TAG_FMT_QIDI = 6,
 };
 
 // True for the formats that go on the tag as an NDEF JSON record.
@@ -169,7 +170,7 @@ const char* tagRemotePayloadProtocol();
 // display should show what the tag on the reader now points at, but this file
 // runs on the service side and must not reach into the UI - appLoop() takes it
 // from here and does the lookup.
-int tagWriteTakeLinkedSpool();
+int tagWriteTakeLinkedSpool(TagFormat* fmt = nullptr);
 
 // Whether a tag was erased since this was last asked, cleared by the asking.
 //
@@ -208,6 +209,14 @@ struct TagWriteReport {
   char     link_note[48];  // what the backend said about the link, may be empty
 };
 const TagWriteReport* tagWriteReportData();
+
+struct QidiWriteSelection;
+bool tagWriteRequestQidi(int spool_id, const QidiWriteSelection& selection,
+                         const char* uid, bool link, uint32_t* token = nullptr);
+bool tagQidiWritable(const char* uid);
+bool tagQidiSelectionForUid(const char* uid, QidiWriteSelection& out);
+bool tagQidiLinkSupported();
+bool tagQidiWriteResult(uint32_t token, TagWriteReport& out);
 
 // Last reader state, refreshed on the loop task. The HTTP handler must use
 // these rather than touching the reader itself: its page reads would race the

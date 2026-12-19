@@ -13,6 +13,7 @@
 #include "climate_screen.h"
 #include "confirm_popup.h"
 #include "info_popup.h"
+#include "qidi_write_popup.h"
 #include "second_tag_popup.h"
 #include "spool_flow.h"
 #include "tag_write_popup.h"
@@ -37,6 +38,7 @@ bool uiModalWaiting() {
   // was the one nobody could dismiss.
   return isInfoPopupOpen()
       || isTagWritePopupOpen()
+      || isQidiWritePopupOpen()
       || isConfirmPopupOpen()
       || isTareEntryOpen()
       || isTareMissingOpen()

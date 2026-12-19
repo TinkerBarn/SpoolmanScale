@@ -248,7 +248,8 @@ int  backendUnlinkTag(const char* base_url, int spool_id, const char* uid,
 // BACKEND_NOT_SUPPORTED unless this is Spoolman and the server has the relation.
 int  backendFindSpoolByNativeTag(const char* base_url, const char* uid,
        JsonDocument& doc, uint32_t timeout_ms = 8000,
-       JsonDocument* filter = nullptr, DeserializationError* out_err = nullptr);
+       JsonDocument* filter = nullptr, DeserializationError* out_err = nullptr,
+       bool include_archived = false);
 
 // Every text extra field this server keeps on a spool, whatever it is called.
 // Filled by the same probe that answers backendHasExtraField(), so asking

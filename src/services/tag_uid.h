@@ -29,6 +29,12 @@
 // truncated, which can only lose a match, never invent one.
 void tagUidNormalize(const char* in, char* out, size_t out_len);
 
+// Formats an even number of plain hex digits as uppercase byte pairs.
+bool tagUidColonFormat(const char* hex, char* out, size_t out_len);
+
+// Tests a text extra field for an exact UID or list entry match.
+bool tagUidInSpoolExtra(const char* key, const char* value, const char* uid);
+
 // True if `uid` appears as a whole entry in a SpoolLink card_uids value.
 //
 // The raw value arrives as Spoolman stores extra fields, JSON encoded and

@@ -18,6 +18,7 @@
 #include "services/breadcrumb.h"
 #include "services/location_state.h"
 #include "services/mifare_write.h"
+#include "services/qidi_mifare.h"
 #include "services/tag_family.h"
 #include "services/tag_read_mode.h"
 #include "services/tag_write.h"
@@ -36,6 +37,7 @@ using namespace apploop;
 using namespace tagscan;
 
 static unsigned long last_bambu_retry_ms = 0; // backoff between Bambu re-scans
+static bool qidi_decoded = false;
 static bool snapmaker_decoded = false;  // this placement read as a Snapmaker tag
 static bool foreign_probed = false;     // this placement had its one try with the other keys
 static int  bambu_refused_scans = 0;    // Bambu scans this placement the card itself refused
@@ -174,6 +176,7 @@ void tagscan::tagScanMifare(uint8_t *uid, uint8_t uidLen) {
     bambu_uid_probed = false;
     bambu_card_refused = false;
     snapmaker_decoded = false;
+    qidi_decoded = false;
     foreign_probed = false;
     bambu_refused_scans = 0;
     creality_decoded = false;
@@ -331,6 +334,15 @@ void tagscan::tagScanMifare(uint8_t *uid, uint8_t uidLen) {
       nfc_retry_count = NFC_MAX_RETRIES;
       last_nfc_check_ms = 0;
     }
+    if (!creality_decoded && !snapmaker_decoded && !bambu_asked &&
+        family != TAG_FAMILY_BAMBU && countBambuDataBlocksRead(g_tag) == 0) {
+      qidi_decoded = qidiReadMifare(uid, uid_str, factory);
+      if (qidi_decoded || factory == MIFARE_FACTORY_BLANK) {
+        blank_mifare = !qidi_decoded;
+        nfc_retry_count = NFC_MAX_RETRIES;
+        last_nfc_check_ms = 0;
+      }
+    }
   } else if (foreignProbeDue(uid, bambu_blocks_read)) {
     foreignProbe(uid, uid_str);
   } else if (bambu_blocks_read == 0 && !bambu_uid_probed &&
@@ -394,11 +406,12 @@ void tagscan::tagScanMifare(uint8_t *uid, uint8_t uidLen) {
     if (bambu_blocks_read > 0 || nfc_retry_count >= NFC_MAX_RETRIES) {
       TagSeen::note(uid_str, bambu_blocks_read > 0 ? "Bambu"
                              : creality_decoded    ? "Creality"
-                             : snapmaker_decoded   ? "Snapmaker" : "MIFARE",
+                             : snapmaker_decoded   ? "Snapmaker"
+                             : qidi_decoded        ? "QIDI" : "MIFARE",
                     // A sector that opened is enough, also between two
                     // retries: the UID is all a link needs.
                     bambu_blocks_read > 0 ? TV_BAMBU
-                    : (creality_decoded || snapmaker_decoded || blank_mifare) ? TV_OTHER
+                    : (creality_decoded || snapmaker_decoded || qidi_decoded || blank_mifare) ? TV_OTHER
                     : bambu_card_refused ? TV_REFUSED : TV_NO_ANSWER);
     }
     // What the read attempts came to, once: read in full, or out of

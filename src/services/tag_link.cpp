@@ -180,7 +180,7 @@ bool tagLinkKeepsOtherTags() {
 // The same reading as linkFillTagValues() in the link flow: quotes out,
 // trimmed, and a value too long for the buffer dropped rather than shortened -
 // appending to half a list would lose the tags that fell off its end.
-static bool fetchTagValues(int spool_id, const char* values[]) {
+static bool fetchTagValues(int spool_id, const char* values[], bool strict = false) {
   SpiRamAllocator psram;
   JsonDocument doc(&psram);
   const int code = backendGetSpoolJson(backendBaseUrl(), spool_id, doc);
@@ -196,6 +196,10 @@ static bool fetchTagValues(int spool_id, const char* values[]) {
     String v = doc["extra"][key].as<String>();
     v.replace("\"", "");
     v.trim();
+    if (v.length() >= CARD_UIDS_MAX && strict) {
+      logSDf("TagLink: spool %d has an oversized %s binding", spool_id, key);
+      return false;
+    }
     if (v.length() == 0 || v.length() >= CARD_UIDS_MAX) continue;
     snprintf(s_fetched[f], CARD_UIDS_MAX, "%s", v.c_str());
     values[f] = s_fetched[f];
@@ -203,7 +207,7 @@ static bool fetchTagValues(int spool_id, const char* values[]) {
   return true;
 }
 
-static uint8_t bindToSpool(int id, const char* value, int* held_by);
+static uint8_t bindToSpool(int id, const char* value, int* held_by, bool fresh = false);
 
 // What every job checks first. TL_NONE when the tag the page asked about is
 // still the one on the reader and the network is up.
@@ -234,6 +238,76 @@ static uint8_t findHolder(const char* value, int* holder) {
   if (spoolmanTagResolves(value, &unanswered, holder) && *holder > 0) return TL_NONE;
   *holder = 0;
   return unanswered ? TL_NETWORK : TL_NONE;
+}
+
+static bool spoolExtraMatches(JsonObjectConst extra, const char* uid) {
+  for (JsonPairConst kv : extra) {
+    if (tagUidInSpoolExtra(kv.key().c_str(), kv.value().as<const char*>(), uid))
+      return true;
+  }
+  return false;
+}
+
+static int checkSpoolmanExtra(int spool_id, const char* uid, bool& found) {
+  JsonDocument filter;
+  JsonObject wanted = filter.to<JsonArray>().add<JsonObject>();
+  wanted["id"] = true;
+  wanted["extra"] = true;
+  SpiRamAllocator psram;
+  JsonDocument response(&psram);
+  DeserializationError error = DeserializationError::Ok;
+  const int code = backendGetSpoolListJson(backendBaseUrl(), true, response,
+                                          BACKEND_LINK_TIMEOUT_MS, &filter, &error);
+  if (code != 200) return code;
+  if (error || backendLastListPartial() || !response.is<JsonArrayConst>()) return -1;
+  for (JsonVariantConst row : response.as<JsonArrayConst>()) {
+    const int owner = row["id"] | 0;
+    const auto extra = row["extra"];
+    if (owner <= 0 || (!extra.isNull() && !extra.is<JsonObjectConst>())) return -1;
+    if (!spoolExtraMatches(extra.as<JsonObjectConst>(), uid)) continue;
+    if (owner != spool_id) return 409;
+    found = true;
+  }
+  return 200;
+}
+
+static int checkSpoolmanNative(int spool_id, const char* uid, bool& found) {
+  JsonDocument filter;
+  filter.to<JsonArray>().add<JsonObject>()["id"] = true;
+  SpiRamAllocator psram;
+  JsonDocument response(&psram);
+  DeserializationError error = DeserializationError::Ok;
+  const int code = backendFindSpoolByNativeTag(backendBaseUrl(), uid, response,
+                                               BACKEND_LINK_TIMEOUT_MS, &filter, &error,
+                                               /*include_archived=*/true);
+  if (code == BACKEND_NOT_SUPPORTED) return 200;
+  if (code != 200) return code;
+  if (error || !response.is<JsonArrayConst>()) return -1;
+  for (JsonVariantConst row : response.as<JsonArrayConst>()) {
+    const int owner = row["id"] | 0;
+    if (owner <= 0) return -1;
+    if (owner != spool_id) return 409;
+    found = true;
+  }
+  return 200;
+}
+
+int tagLinkCheckOwner(int spool_id, const char* uid, bool must_be_bound) {
+  if (backendMode() != BACKEND_SPOOLMAN) {
+    int holder = 0;
+    if (findHolder(uid, &holder) == TL_NETWORK) return -1;
+    if (holder && holder != spool_id) return 409;
+    return must_be_bound && !holder ? 404 : 200;
+  }
+  char hex[TAG_UID_STR_LEN_NTAG + 1], colon[TAG_UID_STR_LEN_NTAG + 1];
+  tagUidNormalize(uid, hex, sizeof(hex));
+  if (!tagUidColonFormat(hex, colon, sizeof(colon))) return -1;
+  bool found = false;
+  const int native = checkSpoolmanNative(spool_id, colon, found);
+  if (native != 200) return native;
+  const int extra = checkSpoolmanExtra(spool_id, hex, found);
+  if (extra != 200) return extra;
+  return must_be_bound && !found ? 404 : 200;
 }
 
 // The binding and its records, the end of a link and of a move.
@@ -398,23 +472,23 @@ static uint8_t runJob() {
 // The binding itself, shared by the page's link and the link a tag write asks
 // for: the same write the device's link flow ends in, and the same records
 // kept afterwards.
-static uint8_t bindToSpool(int id, const char* value, int* held_by) {
+static uint8_t bindToSpool(int id, const char* value, int* held_by, bool fresh) {
   // The target's tag fields, which patchSpoolTag() needs on Spoolman to grow
   // a list instead of starting it over and to move a binding out of another
   // field. The other backends keep one place for a tag and read none of this.
   const char* values[TAG_FIELD_COUNT] = {};
   const char* const* field_values = nullptr;
   if (backendMode() == BACKEND_SPOOLMAN) {
-    if (sm_found && sm_id == id) {
+    if (!fresh && sm_found && sm_id == id) {
       for (uint8_t f = 0; f < TAG_FIELD_EXTRA_COUNT; f++)
         values[f] = sm_tag_values[f][0] ? sm_tag_values[f] : nullptr;
-    } else if (!fetchTagValues(id, values)) {
+    } else if (!fetchTagValues(id, values, fresh)) {
       return TL_NETWORK;
     }
     field_values = values;
   }
 
-  if (!patchSpoolTag(id, value, field_values, false)) {
+  if (!patchSpoolTag(id, value, field_values, /*additional=*/fresh)) {
     // Spoolman's relation says who holds the tag in its 409.
     if (sm_tag_conflict_spool > 0) {
       *held_by = sm_tag_conflict_spool;
@@ -438,12 +512,12 @@ static uint8_t bindToSpool(int id, const char* value, int* held_by) {
   return TL_OK;
 }
 
-int tagLinkAfterWrite(int spool_id, const char* uid) {
+int tagLinkAfterWrite(int spool_id, const char* uid, bool fresh) {
   // -1 is the HTTP client's "connection refused", the code a link that never
   // reached the server has always reported here.
   if (spool_id <= 0 || !uid || !uid[0] || !wifi_ok) return -1;
   int held_by = 0;
-  const uint8_t r = bindToSpool(spool_id, uid, &held_by);
+  const uint8_t r = bindToSpool(spool_id, uid, &held_by, fresh);
   logSDf("TagLink: written tag %s to spool %d -> result %u%s", uid, spool_id,
          (unsigned)r, held_by ? " (held elsewhere)" : "");
   switch (r) {

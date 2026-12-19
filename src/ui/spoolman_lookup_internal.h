@@ -77,6 +77,10 @@ void  applyLastUsed(const char* native_iso, const char* weighed_iso, int spool_i
 float resolveTare(JsonVariantConst spool, uint8_t *source);
 float resolveInitial(JsonVariantConst spool);
 void  setFromServerOrTag(lv_obj_t *lbl, const char *server, const char *from_tag);
+// QIDI records describe the printer profile. The linked spool remains the
+// source for real inventory metadata even when the profile was read first.
+bool lookupTagUsesDecodedMetadata();
+bool lookupTagMayFillMissingMetadata();
 void  applyServerColor(const String& sm_color, bool is_bambu_tag);
 void  scheduleRescan(const char* uid, const char* format);
 void  paintLookupFailure(int code, int fallback_id);

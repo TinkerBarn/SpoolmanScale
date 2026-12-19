@@ -475,6 +475,7 @@ bool patchSpoolTag(int spool_id, const char* uuid, const char* const* field_valu
     // function moves it into the relation the first time a link runs against a
     // server that has one.
     if (code == BACKEND_NOT_SUPPORTED) {
+      if (additional) return false;
       // Created by the write when the server does not have it either.
       const TagFieldSpec& fb = tagFieldSpec(TAG_FIELD_TAG);
       char val[CARD_UIDS_MAX];
@@ -554,6 +555,11 @@ bool patchSpoolTag(int spool_id, const char* uuid, const char* const* field_valu
   // can do it, and only with the switch on - see g_card_uids_write.
   const bool use_list = !clearing && spec.is_list && g_card_uids_write &&
                         backendHasExtraField(spec.key);
+
+  if (additional && !clearing && !use_list) {
+    logSDf("LINK second: %s is unavailable as a list, tag left unlinked", spec.key);
+    return false;
+  }
 
   if (use_list) {
     // The base is the list the spool already has. A spool bound elsewhere

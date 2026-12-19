@@ -658,8 +658,8 @@ LookupStep lookupResolveActive(const LookupCtx& c, JsonDocument& doc,
     if (!spool["filament"]["vendor"].isNull()) {
       sm_vendor_name = spool["filament"]["vendor"]["name"] | String("");
       sm_vendor_name.trim();
-    snprintf(sm_vendor_g, sizeof(sm_vendor_g), "%s", sm_vendor_name.c_str());
     }
+    snprintf(sm_vendor_g, sizeof(sm_vendor_g), "%s", sm_vendor_name.c_str());
     String sm_color = spool["filament"]["color_hex"] | String("");
     sm_color.trim();
 
@@ -681,7 +681,7 @@ LookupStep lookupResolveActive(const LookupCtx& c, JsonDocument& doc,
       is_ntag, sm_material.c_str(), sm_vendor_name.c_str(), sm_color.c_str());
     if (is_ntag) {
       const TagInfo *ti = tagCachedInfo();
-      const bool from_tag = tagCachedHasRecord();
+      const bool from_tag = lookupTagMayFillMissingMetadata();
       setFromServerOrTag(lbl_material, sm_material.c_str(), from_tag ? ti->material : "");
       setFromServerOrTag(lbl_vendor, sm_vendor_name.c_str(), from_tag ? ti->brand : "");
       strncpy(sm_material_global, sm_material.c_str(), sizeof(sm_material_global)-1);

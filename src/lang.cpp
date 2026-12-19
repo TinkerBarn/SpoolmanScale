@@ -5120,6 +5120,54 @@ const char* const STRINGS[][3] = {
   { "Zugangspunkt nicht mehr sichtbar. Bitte erneut suchen.",
     "Access point no longer visible. Scan again.",
     "Point d'accès introuvable. Relancez le scan." },  // STR_W_WIFI_BSSID_GONE
+  { "QIDI-Katalog (Plus 4)", "QIDI catalog (Plus 4)",
+    "Catalogue QIDI (Plus 4)" },  // STR_W_QIDI_CATALOG
+  { "Datei officiall_filas_list.cfg", "File officiall_filas_list.cfg",
+    "Fichier officiall_filas_list.cfg" },  // STR_W_QIDI_FILE
+  { "Katalog hochladen",              "Upload catalog",                "Importer" },  // STR_W_QIDI_UPLOAD
+  { "Werkstand laden",                "Restore default",               "Catalogue initial" },  // STR_W_QIDI_RESET
+  { "Den hochgeladenen Katalog durch den mitgelieferten ersetzen?",
+    "Replace the uploaded catalog with the built-in catalog?",
+    "Remplacer le catalogue importé par le catalogue initial ?" },  // STR_W_QIDI_RESET_CONFIRM
+  { "Mitgelieferter Katalog. %u Materialien, %u Farben, %u Hersteller.",
+    "Built-in catalog. %u materials, %u colors, %u vendors.",
+    "Catalogue initial. %u matériaux, %u couleurs, %u marques." },  // STR_W_QIDI_BUILTIN
+  { "Hochgeladener Katalog (Import: %s). %u Materialien, %u Farben, %u Hersteller.",
+    "Uploaded catalog (imported: %s). %u materials, %u colors, %u vendors.",
+    "Catalogue importé (%s). %u matériaux, %u couleurs, %u marques." },  // STR_W_QIDI_IMPORTED
+  { "Zugriff auf den Katalog fehlgeschlagen.", "Could not access the catalog.",
+    "Accès au catalogue impossible." },  // STR_W_QIDI_SAVE_FAILED
+  { "Die Datei ist kein vollständiger QIDI-Katalog.", "The file is not a complete QIDI catalog.",
+    "Catalogue QIDI incomplet ou invalide." },  // STR_W_QIDI_INVALID_FILE
+  { "Die Katalogdatei ist zu groß.", "The catalog file is too large.",
+    "Fichier catalogue trop gros." },  // STR_W_QIDI_TOO_LARGE
+  { "Katalog geprüft und gespeichert.", "Catalog validated and saved.",
+    "Catalogue validé et enregistré." },  // STR_W_QIDI_SAVED
+  { "Mitgelieferten Katalog geladen.", "Built-in catalog restored.",
+    "Catalogue initial rétabli." },  // STR_W_QIDI_RESTORED
+  { "QIDI", "QIDI",
+    "QIDI" },  // STR_QIDI_FORMAT
+  { "QIDI schreiben", "Write QIDI",
+    "Écrire QIDI" },  // STR_QIDI_WRITE
+  { "Vorherige", "Previous",
+    "Préc." },  // STR_QIDI_PREVIOUS
+  { "Nächste", "Next",
+    "Suivant" },  // STR_QIDI_NEXT
+  { "Profil prüfen oder auswählen", "Review or choose profile",
+    "Vérifier ou choisir le profil" },  // STR_QIDI_SELECT_PROFILE
+  { "Katalog geändert. Profil neu wählen.", "Catalog changed. Choose the profile again.",
+    "Catalogue modifié. Rechoisir le profil." },  // STR_QIDI_CATALOG_CHANGED
+  { "Tag geprüft. Spulenzuordnung kann wiederholt werden.",
+    "Tag verified. The spool association can be retried.",
+    "Tag vérifié. Réessayer la liaison." },  // STR_QIDI_LINK_FAILED
+  { "Zuerst eine Spule auswählen.", "Choose a spool first.",
+    "Choisir une bobine d’abord." },  // STR_W_QIDI_PICK_SPOOL
+  { "Anderen leeren Tag auflegen. Die Waage schreibt dasselbe QIDI-Profil.",
+    "Place a different blank tag to write the same QIDI profile.",
+    "Poser un autre tag vierge pour écrire le même profil QIDI." },  // STR_QIDI_SECOND_PROMPT
+  { "Die Tag-Zuordnung unterstützt keine zwei UIDs.",
+    "The tag association does not support two UIDs.",
+    "La liaison ne gère pas deux UID." },  // STR_QIDI_LINK_UNSUPPORTED
 };
 
 StringID tagWriteResultString(uint8_t code) {

@@ -48,6 +48,10 @@ struct MifareWriteJob {
   bool (*own_key)(const uint8_t uid[4], uint8_t key[MIFARE_KEY_BYTES]);
   // The sector's data blocks, read with own_key, hold this format's record.
   bool (*is_own_record)(const uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES]);
+  // This format is written only onto sectors that opened with the factory
+  // key. Do not retry its own key after an auth failure: for QIDI that key is
+  // the factory key too, and retrying through tryOwnKey could overwrite data.
+  bool        factory_only;
   // A blank tag gets own_key as key A and key B. False keeps the factory key.
   bool        set_trailer;
   // Cosmetic, nothing depends on it: a second sector still on the factory key
@@ -107,6 +111,7 @@ bool mifareTakeReread(const uint8_t uid[4]);
 // Sector 1 of this card as mifareProbeFactory() last found it: opened with the
 // factory key, not blank. False for any other card, or once it was written.
 // What the question before an overwrite shows.
+bool mifareFactoryBlank(const uint8_t uid[4]);
 bool mifareFactoryHeld(const uint8_t uid[4],
                        uint8_t out[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES]);
 

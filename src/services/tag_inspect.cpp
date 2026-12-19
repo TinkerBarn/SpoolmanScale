@@ -28,6 +28,7 @@
 #include "services/spool_color.h"
 #include "services/tag_field.h"
 #include "services/tag_uid.h"
+#include "services/qidi_mifare.h"
 #include "services/tag_write_internal.h"
 #include "tigertag/tigertag_tag.h"
 
@@ -513,12 +514,13 @@ static void infoSpoolExtras(TagInfo *ti) {
 static void infoFromMifare(TagInfo *ti) {
   memset(ti, 0, sizeof(*ti));
   const bool bambu = countBambuDataBlocksRead(g_tag) > 0;
-  if (!bambu && !g_tag.material[0] && !g_tag.vendor[0]) {
+  const bool qidi = !bambu && !strcmp(g_tag.decoder, "QIDI");
+  if (!bambu && !qidi && !g_tag.material[0] && !g_tag.vendor[0]) {
     snprintf(ti->fmt, sizeof(ti->fmt), "unsupported");
     return;
   }
   const bool creality = !bambu && !strcmp(g_tag.decoder, "Creality");
-  snprintf(ti->fmt, sizeof(ti->fmt), "%s", bambu ? "Bambu" : creality ? "Creality" : "Snapmaker");
+  snprintf(ti->fmt, sizeof(ti->fmt), "%s", bambu ? "Bambu" : creality ? "Creality" : qidi ? "QIDI" : "Snapmaker");
   // Most Bambu tags carry no vendor string, but a tag that reads with the
   // Bambu keys can only be theirs - the answer scanTick() gives as well.
   copyPrintable(ti->brand, sizeof(ti->brand),
@@ -546,7 +548,8 @@ static void infoFromMifare(TagInfo *ti) {
     copyPrintable(ti->serial, sizeof(ti->serial), g_tag.serial);
     copyPrintable(ti->batch, sizeof(ti->batch), g_tag.batch);
   }
-  if (creality) return;
+  if (qidi) copyPrintable(ti->code, sizeof(ti->code), g_tag.material_id);
+  if (creality || qidi) return;
   // Bambu and Snapmaker both carry these on the tag.
   infoSpoolExtras(ti);
   if (!bambu) return;
@@ -676,6 +679,18 @@ void tagw::refreshCache(bool force) {
         (double)g_tag.spool_weight, g_tag.serial, g_tag.production_date);
     } else if (!strcmp(cached_info.fmt, "Snapmaker")) {
       snapmakerRawJson(chex);
+    } else if (!strcmp(cached_info.fmt, "QIDI")) {
+      QidiWriteSelection snapshot;
+      if (qidiMifareSnapshot(g_tag.uid_str, snapshot)) {
+        const auto record = snapshot.record;
+        snprintf(cached_raw, sizeof(cached_raw),
+                 "{\"format\":\"QIDI\",\"uid\":\"%s\",\"material_id\":%u,"
+                 "\"color_id\":%u,\"vendor_id\":%u}",
+                 g_tag.uid_str, (unsigned)record.material, (unsigned)record.color,
+                 (unsigned)record.vendor);
+      } else {
+        tagInfoJson(&cached_info, cached_raw, sizeof(cached_raw));
+      }
     } else {
       snprintf(cached_raw, sizeof(cached_raw),
         "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\",\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64}",

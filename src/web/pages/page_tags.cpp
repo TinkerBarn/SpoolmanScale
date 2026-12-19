@@ -26,6 +26,8 @@
 #include "web/web_access.h"
 #include "web/web_bambu_catalog.h"
 #include "web/web_jobs.h"
+#include "web/web_qidi_catalog.h"
+#include "web/web_qidi_write.h"
 #include "web/web_shell.h"
 #include "web/web_tag_cfs.h"
 #include "web/web_tag_link.h"
@@ -134,9 +136,12 @@ static String body() {
   h += T(STR_W_TAG_SIZES);
   h += F("</p><p class='hint' style='margin-top:8px'>");
   h += T(STR_W_TAG_COMPARE);
-  h += F("</p></div>");
+  h += F("</p>");
+  qidiWriteControls(h);
+  h += F("</div>");
 
   bambuCatalogCard(h);
+  qidiCatalogCard(h);
   h += F("</div>"
          "<div id='tg-modal' style='display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;padding:16px'>"
          "<div class='card' style='max-width:560px;width:100%;margin:auto;box-shadow:0 10px 30px rgba(0,0,0,.6);background:var(--surface);padding:18px'>"
@@ -267,6 +272,8 @@ static String body() {
   h += F(",t2done:");  h += jsStr(T(STR_W_T2_DONE_BTN));
   h += F(",t2wait:");  h += jsStr(T(STR_W_T2_WAIT));
   h += F(",t2whint:"); h += jsStr(T(STR_W_T2_WAIT_HINT));
+  h += F(",t2qhint:"); h += jsStr(T(STR_QIDI_SECOND_PROMPT));
+  h += F(",t2qfail:"); h += jsStr(T(STR_QIDI_LINK_FAILED));
   h += F(",t2left:");  h += jsStr(T(STR_W_T2_LEFT));
   h += F(",t2link:");  h += jsStr(T(STR_W_T2_LINKING));
   h += F(",t2ok:");    h += jsStr(T(STR_W_T2_OK));
@@ -492,6 +499,7 @@ static String body() {
          "document.getElementById('tg-uid').textContent="
          "d.uid?(M.onread+' '+d.uid+' ('+d.kind+')'):M.notag;"
          "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;"
+         "document.dispatchEvent(new CustomEvent('qidi-reader',{detail:{uid:tgUid,writable:!!d.qidiWritable}}));"
          "tgBackend=d.backend||'';tgCur=d.content||'';tgRaw=d.raw||'';tgMatched=d.matched;tgAdds=!!d.linkadds;tgMaker=!!d.maker;"
          // A MIFARE tag known to be empty is blank here, as on the device.
          "if(d.cfs&&d.cfs.blank&&tgCurI)tgCurI.fmt='blank';cfsPoll(d.cfs);"
@@ -532,6 +540,7 @@ static String body() {
          // An outcome from before the last write on this page is not shown:
          // it would stand where the offer for the new spool belongs.
          "const t=d.t2||{},a=d.ask||{},fresh=t.age<60000&&(!tgWroteAt||t.age<Date.now()-tgWroteAt);let h='';"
+         "const q=d.qidiSecond&&d.matched?.found&&d.linkadds?d.matched.id:0;"
          "const c=d.cfs||{};if(a.spool&&c.ask>=0)h=cfsAskCard(c);"
          "else if(a.spool){const i=tgCurI,full=i&&i.fmt&&i.fmt!=='blank';"
          "h='<div class=\"t2'+(full?' warn':'')+'\"><h3>'+(full?M.askot:M.askw.replace('%d',a.spool))+'</h3>'"
@@ -540,7 +549,7 @@ static String body() {
          "+'<div class=\"inrow\"><button type=\"button\" data-ans=\"1\" data-ic=\"wr\">'+(full?M.yeso:M.yesw)+'</button>'"
          "+'<button type=\"button\" class=\"quiet\" data-ans=\"0\" data-ic=\"x\">'+M.cancel+'</button></div></div>';}"
          "else if(t.st==1){const w=Math.round(100*t.left/30);"
-         "h='<div class=\"t2\"><h3>'+M.t2wait+'</h3><p>'+M.t2whint+'</p>'"
+         "h='<div class=\"t2\"><h3>'+M.t2wait+'</h3><p>'+(t.qidi?M.t2qhint:M.t2whint)+'</p>'"
          "+'<div class=\"t2cnt\">'+M.t2left.replace('%d',t.left)+'</div>'"
          "+'<div class=\"tgbar drain\"><i style=\"width:'+w+'%\"></i></div>'"
          "+'<div class=\"inrow\" style=\"margin-top:14px\"><button type=\"button\" class=\"quiet\" data-t2=\"cancel\" data-ic=\"x\">'+M.cancel+'</button></div></div>';}"
@@ -548,7 +557,10 @@ static String body() {
          "else if(t.st==3&&fresh)h='<div class=\"stt ok\"><span class=\"ico\">&#10003;</span><div>'+M.t2ok"
          "+'<span class=\"sub\">'+M.t2okh.replace('%d',t.spool)+'</span></div></div>';"
          "else if(t.st==4&&fresh)h='<div class=\"stt bad\"><span class=\"ico\">!</span><div>'+M.t2fail+'</div></div>';"
+         "else if(t.st==7&&fresh)h='<div class=\"stt bad\"><span class=\"ico\">!</span><div>'+M.t2qfail+'</div></div>';"
          "else if(t.st==5&&fresh)h='<p class=\"hint\" style=\"margin-top:12px\">'+M.t2exp+'</p>';"
+         "else if(q)h='<div class=\"t2\"><h3>'+M.t2offer+'</h3><p>'+M.t2qhint+'</p>'"
+         "+'<button type=\"button\" data-t2=\"qidi\" data-spool=\"'+q+'\" data-ic=\"wr\">'+M.t2start+'</button></div>';"
          // The offer, after a write from this page, when the backend can hold
          // two tags and the scale did not already ask of its own accord.
          "else if(d.state=='ok'&&d.t2can&&tgWroteId&&!tgT2Off&&!(t.st&&t.age<Date.now()-tgWroteAt))"
@@ -597,6 +609,7 @@ static String body() {
          "if(t.dataset.ans){fetch('/api/tag/answer',{method:'POST',body:t.dataset.ans}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='off'){tgT2Off=true;tgPoll();return;}"
          "if(t.dataset.t2=='start'){fetch('/api/tag/second',{method:'POST',body:'start,'+tgWroteId}).catch(()=>{});after();return;}"
+         "if(t.dataset.t2=='qidi'){fetch('/api/tag/second',{method:'POST',body:'qidi,'+t.dataset.spool+','+tgUid}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='cancel'){fetch('/api/tag/second',{method:'POST',body:'cancel'}).catch(()=>{});after();}});"
          "document.getElementById('tg-fmt').addEventListener('change',loadPreview);"
          "tgPoll();setInterval(tgPoll,3000);loadSpools();tgSync();});"
@@ -735,11 +748,14 @@ static String spoolJson() {
 static String secondTagJson() {
   const SecondTagReport r = secondTagReport();
   return String("{\"st\":") + (int)r.state + ",\"spool\":" + r.spool_id +
-         ",\"left\":" + r.seconds_left + ",\"age\":" + (unsigned long)r.age_ms + "}";
+         ",\"left\":" + r.seconds_left + ",\"age\":" + (unsigned long)r.age_ms +
+         ",\"qidi\":" + (r.qidi ? "true" : "false") + "}";
 }
 
 static void routes(WebServer &srv) {
   bambuCatalogRoutes(srv);
+  qidiCatalogRoutes(srv);
+  qidiWriteRoutes(srv);
   srv.on("/api/tag/preview", HTTP_GET, [&srv]() {
     if (!webRequire(srv, GATE_MAINT, T(STR_W_NAV_TAGS))) return;
     int id  = srv.arg("id").toInt();
@@ -814,6 +830,8 @@ static void routes(WebServer &srv) {
                "\",\"raw\":\""     + jsonEsc(tagCachedRaw()) +
                "\"," + tagLinkPollJson() +
                ",\"linkadds\":" + (tagLinkKeepsOtherTags() ? "true" : "false") +
+               ",\"qidiWritable\":" + (tagQidiWritable(tagCachedUid()) ? "true" : "false") +
+               ",\"qidiSecond\":" + (canOfferSecondQidiTag(tagCachedUid()) ? "true" : "false") +
                ",\"maker\":" + (tagOnReaderIsMakersTiger() ? "true" : "false") +
                ",\"matched\":" + spoolJson() +
                ",\"t2can\":" + (backendSecondTagKnown() == 1 ? "true" : "false") +
@@ -831,7 +849,10 @@ static void routes(WebServer &srv) {
   srv.on("/api/tag/second", HTTP_POST, [&srv]() {
     if (!webRequire(srv, GATE_MAINT, T(STR_W_NAV_TAGS))) return;
     const String body = srv.arg("plain");
-    if (body.startsWith("start,")) secondTagWebStart(body.substring(6).toInt());
+    const int separator = body.indexOf(',', 5);
+    if (body.startsWith("qidi,") && separator > 5) {
+      secondTagWebStartQidi(body.substring(5, separator).toInt(), body.substring(separator + 1).c_str());
+    } else if (body.startsWith("start,")) secondTagWebStart(body.substring(6).toInt());
     else if (body == "cancel")     secondTagWebCancel();
     else { srv.send(400, "application/json", "{\"ok\":false}"); return; }
     srv.send(200, "application/json", "{\"ok\":true}");

@@ -30,6 +30,7 @@ bool spoolHasAnyTag(JsonObjectConst spool);
 #include "services/backend_api.h"
 #include "services/filaman_api.h"
 #include "services/http_progress.h"
+#include "services/qidi_record.h"
 #include "services/recheck_pace.h"
 #include "services/server_reach.h"
 #include "services/server_refusal.h"
@@ -560,6 +561,14 @@ void setFromServerOrTag(lv_obj_t *lbl, const char *server, const char *from_tag)
 // an unread colour block, or the tint of a clear filament - because the tag
 // holds the manufacturer's value, see spoolColorResolve(). Kept in
 // sm_color_global for both, so the More Info screen resolves the same way.
+bool lookupTagUsesDecodedMetadata() {
+  return g_tag.material[0] && !qidiUsesInventoryMetadata(g_tag.decoder);
+}
+
+bool lookupTagMayFillMissingMetadata() {
+  return !qidiUsesInventoryMetadata(g_tag.decoder) && tagCachedHasRecord();
+}
+
 void applyServerColor(const String& sm_color, bool is_bambu_tag) {
   snprintf(sm_color_global, sizeof(sm_color_global), "%s", sm_color.c_str());
   SpoolColor server;
@@ -627,7 +636,7 @@ void querySpoolmanById(int spool_id) {
     ESP.getFreeHeap(), ESP.getFreePsram());
 
   JsonObject spool = doc.as<JsonObject>();
-  bool is_bambu_tag = (strlen(g_tag.material) > 0);
+  const bool is_bambu_tag = lookupTagUsesDecodedMetadata();
 
   sm_found        = true;
   sm_id           = spool["id"] | 0;
@@ -696,8 +705,8 @@ void querySpoolmanById(int spool_id) {
   if (!spool["filament"]["vendor"].isNull()) {
     sm_vendor_name = spool["filament"]["vendor"]["name"] | String("");
     sm_vendor_name.trim();
-    snprintf(sm_vendor_g, sizeof(sm_vendor_g), "%s", sm_vendor_name.c_str());
   }
+  snprintf(sm_vendor_g, sizeof(sm_vendor_g), "%s", sm_vendor_name.c_str());
   String sm_color = spool["filament"]["color_hex"] | String("");
   sm_color.trim();
 
@@ -712,7 +721,7 @@ void querySpoolmanById(int spool_id) {
   bool is_ntag = !is_bambu_tag;
   if (is_ntag) {
     const TagInfo *ti = tagCachedInfo();
-    const bool from_tag = tagCachedHasRecord();
+    const bool from_tag = lookupTagMayFillMissingMetadata();
     setFromServerOrTag(lbl_material, sm_material.c_str(), from_tag ? ti->material : "");
     setFromServerOrTag(lbl_vendor, sm_vendor_name.c_str(), from_tag ? ti->brand : "");
     strncpy(sm_material_global, sm_material.c_str(), sizeof(sm_material_global)-1);
@@ -1241,7 +1250,7 @@ void querySpoolman(const char* tray_uuid, LookupOrigin origin) {
   if (lbl_bag_sm_diff) lv_label_set_text(lbl_bag_sm_diff, "");
   if (lbl_spool_tare) lv_label_set_text(lbl_spool_tare, "");
   // bei Bambu kommen diese Felder aus dem Tag selbst (updateDisplay) nicht aus Spoolman
-  bool is_bambu_tag = (strlen(g_tag.material) > 0);
+  const bool is_bambu_tag = lookupTagUsesDecodedMetadata();
   // An NTAG carrying a record has just put the same three fields on screen, so
   // this reset would blank them for the length of the request and, for a spool
   // the server does not know, leave them blank. is_bambu_tag itself stays what

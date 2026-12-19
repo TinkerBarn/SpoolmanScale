@@ -1,4 +1,5 @@
 #include "ui/spool_id_pad.h"
+#include "ui/spool_id_pad_rules.h"
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -75,6 +76,7 @@ static SipSpool   s_spool;
 static void     (*s_done)(int) = nullptr;
 static void     (*s_on_new)()  = nullptr;
 static bool      s_offer_u1 = false;
+static char      s_expected_uid[sizeof(g_tag.uid_str)] = "";
 
 bool spoolIdPadOpen() { return s_pad != nullptr; }
 
@@ -86,6 +88,7 @@ void closeSpoolIdPad() {
   s_lbl_input = nullptr;
   s_answer = SIP_NONE;
   s_search_due = false;
+  s_expected_uid[0] = '\0';
 }
 
 static void refreshInput() {
@@ -324,12 +327,13 @@ static void buildCancel() {
   lv_obj_add_event_cb(no, [](lv_event_t*) { s_answer = SIP_CANCEL; }, LV_EVENT_CLICKED, NULL);
 }
 
-void showSpoolIdPad(void (*done)(int spool_id), void (*on_new)(), bool offer_u1) {
+void showSpoolIdPad(void (*done)(int spool_id), void (*on_new)(), bool offer_u1, const char* expected_uid) {
   logSD("SHOW: SpoolIdPad");
   closeSpoolIdPad();
   s_done = done;
   s_on_new = on_new;
   s_offer_u1 = offer_u1;
+  if (expected_uid) snprintf(s_expected_uid, sizeof(s_expected_uid), "%s", expected_uid);
   s_input[0] = '\0';
   s_state = SIP_EDIT;
 
@@ -403,8 +407,8 @@ void spoolIdPadTick() {
   if (!s_pad) return;
   // A tag put down while the id is typed is the better answer, and the
   // lookup's popups would rise over the pad: it steps aside.
-  if (tag_present) {
-    logSD("UI: spool by id closed, a tag is on the reader");
+  if (!spoolIdPadAcceptsReader(tag_present, g_tag.uid_str, s_expected_uid)) {
+    logSD("UI: spool by id closed, unexpected tag on the reader");
     closeSpoolIdPad();
     return;
   }

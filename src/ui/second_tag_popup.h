@@ -34,6 +34,9 @@
 // It is what a newly seen tag is compared against, so putting the same tag
 // back does not count as an answer.
 void showSecondTagPopup(int spool_id, const char* first_uid);
+struct QidiWriteSelection;
+void showSecondQidiTagPopup(int spool_id, const char* first_uid, const QidiWriteSelection& selection);
+bool canOfferSecondQidiTag(const char* uid);
 
 bool isSecondTagPopupOpen();
 
@@ -57,18 +60,21 @@ enum SecondTagState : uint8_t {
   T2_FAILED,
   T2_EXPIRED,
   T2_CANCELLED,
+  T2_QIDI_LINK_FAILED,  // the write was verified but the inventory rejected the link
 };
 struct SecondTagReport {
   SecondTagState state;
   int      spool_id;
   int      seconds_left;
   uint32_t age_ms;       // since the state last changed
+  bool     qidi;         // this second tag gets the first tag's QIDI profile
 };
 SecondTagReport secondTagReport();
 
 // From a web handler: parked, carried out by handleSecondTagDeferredActions().
 // Start only asks for the spool on the scale, with its tag on the reader.
 void secondTagWebStart(int spool_id);
+void secondTagWebStartQidi(int spool_id, const char* uid);
 void secondTagWebCancel();
 
 // linkAdditionalTag() says how the link ended.

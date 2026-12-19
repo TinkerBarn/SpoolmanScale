@@ -125,7 +125,8 @@ int spoolmanUnlinkTag(const char* base_url, int spool_id, const char* uid,
 int spoolmanFindSpoolByNativeTag(const char* base_url, const char* uid,
                                  JsonDocument& doc, uint32_t timeout_ms = 8000,
                                  JsonDocument* filter = nullptr,
-                                 DeserializationError* out_err = nullptr);
+                                 DeserializationError* out_err = nullptr,
+                                  bool include_archived = false);
 
 int spoolmanPatchSpoolRemaining(const char* base_url, int spool_id, float remaining, const char* last_used_iso = nullptr, uint32_t timeout_ms = 5000);
 // Records a weighing from the GROSS weight and lets Spoolman do the rest: it

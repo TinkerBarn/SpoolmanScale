@@ -1,3 +1,5 @@
+#include <atomic>
+
 #include "mifare_write.h"
 
 #include <Arduino.h>
@@ -57,6 +59,7 @@ static bool    s_reread_armed = false;
 static uint8_t s_held_uid[4];
 static uint8_t s_held[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
 static bool    s_held_valid = false;
+static std::atomic<uint32_t> s_blank_uid{0};
 
 static uint8_t firstBlock(uint8_t sector)   { return sector * BLOCKS_PER_SECTOR; }
 static uint8_t trailerBlock(uint8_t sector) { return sector * BLOCKS_PER_SECTOR + 3; }
@@ -289,6 +292,11 @@ static MifareWriteResult verifyWritten(const WriteRun& run, const uint8_t key[6]
   for (uint8_t b = 0; verified && b < job.data_blocks; b++) {
     verified = memcmp(back[b], job.data[b], MIFARE_BLOCK_BYTES) == 0;
   }
+  if (verified && job.factory_only) {
+    uint8_t record[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES] = {};
+    memcpy(record, back, sizeof(record));
+    verified = job.is_own_record(record);
+  }
   if (!silent) mifareWakeCard(uid, uid_str, &silent);
   if (!verified) {
     logSDf("%s write: %s did not read back as written", job.label, uid_str);
@@ -306,6 +314,17 @@ bool mifareTakeReread(const uint8_t uid[4]) {
   if (!s_reread_armed || memcmp(uid, s_reread_uid, 4) != 0) return false;
   s_reread_armed = false;
   return true;
+}
+
+static uint32_t mifareUidValue(const uint8_t uid[4]) {
+  uint32_t value;
+  memcpy(&value, uid, sizeof(value));
+  return value;
+}
+
+bool mifareFactoryBlank(const uint8_t uid[4]) {
+  const uint32_t value = mifareUidValue(uid);
+  return value && s_blank_uid.load() == value;
 }
 
 bool mifareFactoryHeld(const uint8_t uid[4],
@@ -607,6 +626,15 @@ static bool jobUsable(const MifareWriteJob& job) {
 static bool openFactory(const WriteRun& run, bool* silent, MifareWriteResult* out) {
   const MifareWriteJob& job = run.job;
   if (nfcAuthMifareSector(job.sector, FACTORY_KEY, run.uid, NFC_KEY_A)) return true;
+  // QIDI deliberately keeps the factory key. Retrying that same key through
+  // tryOwnKey is unsafe: a transient first auth failure could then make a
+  // populated sector look like an interrupted QIDI write and overwrite it.
+  // A QIDI write is authorized only by the first factory-key authentication
+  // and the blank-sector check in readSectorOrAsk().
+  if (job.factory_only) {
+    *out = MIFARE_WRITE_NOT_BLANK;
+    return false;
+  }
   const bool may_retry = run.wait && tagFamilyGet(run.uid) != TAG_FAMILY_BAMBU;
   for (int again = 0; ; again++) {
     if (tryOwnKey(run, silent, out)) return false;
@@ -673,6 +701,7 @@ MifareWriteResult mifareWrite(const MifareWriteJob& job, uint8_t uid_out[4],
   // NOT_BLANK. A Bambu tag opens with neither key, and one already known as
   // Bambu's is turned away above before any key is tried.
   if (!openFactory(run, &silent, &decided)) return decided;
+  s_blank_uid.store(0);
   return writeBlank(run);
 }
 
@@ -687,6 +716,7 @@ MifareWriteResult mifareErase(const MifareWriteJob& format, uint8_t uid_out[4],
 }
 
 int mifareProbeFactory(const uint8_t uid[4], const char* uid_str) {
+  s_blank_uid.store(0);
   bool silent = false;
   if (!nfcAuthMifareSector(PROBE_SECTOR, FACTORY_KEY, uid, NFC_KEY_A)) {
     const char* answer = nfcLastAuthWord();   // before the wake, which polls the card
@@ -711,6 +741,7 @@ int mifareProbeFactory(const uint8_t uid[4], const char* uid_str) {
   // All three blocks of the read that found the data: they are what the
   // question before an overwrite shows (mifareFactoryHeld()).
   if (memcmp(uid, s_held_uid, 4) == 0) s_held_valid = false;
+  if (data == 1) s_blank_uid.store(mifareUidValue(uid));
   if (data == 0) {
     memcpy(s_held_uid, uid, 4);
     memcpy(s_held, got, sizeof(s_held));

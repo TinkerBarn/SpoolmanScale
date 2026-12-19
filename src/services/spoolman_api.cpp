@@ -336,10 +336,12 @@ int spoolmanUnlinkTag(const char* base_url, int spool_id, const char* uid,
 
 int spoolmanFindSpoolByNativeTag(const char* base_url, const char* uid,
                                  JsonDocument& doc, uint32_t timeout_ms,
-                                 JsonDocument* filter, DeserializationError* out_err) {
+                                 JsonDocument* filter, DeserializationError* out_err,
+                                  bool include_archived) {
   if (!hasBaseUrl(base_url) || !uid || !uid[0]) return -1;
   // Normalised server side, so the colon notation goes through unchanged.
-  String path = String("/api/v1/spool?allow_archived=false&tag=") + urlEncode(uid);
+  String path = String(include_archived ? "/api/v1/spool?allow_archived=true&tag="
+                                        : "/api/v1/spool?allow_archived=false&tag=") + urlEncode(uid);
   return spoolmanGetJson(base_url, path.c_str(), doc, timeout_ms, filter, out_err);
 }
 

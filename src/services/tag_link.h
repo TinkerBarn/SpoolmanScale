@@ -123,9 +123,13 @@ int tagLinkTakeLinkedSpool();
 // From the loop only. Answers in HTTP terms for the write's report: 200
 // linked, 409 another spool holds the tag, -1 the server was not reached,
 // 400 the server refused.
-int tagLinkAfterWrite(int spool_id, const char* uid);
+int tagLinkAfterWrite(int spool_id, const char* uid, bool fresh = false);
 
 // Whether a link leaves the spool's other tags bound: Spoolman's own relation,
 // and a list field with appending switched on. Everywhere else the new tag
 // takes the place of the old one, and the page's question has to say so.
 bool tagLinkKeepsOtherTags();
+
+// Confirms no other spool holds the UID. Returns 404 if must_be_bound is
+// set and the requested spool does not hold it, or 409 for a different spool.
+int tagLinkCheckOwner(int spool_id, const char* uid, bool must_be_bound = false);

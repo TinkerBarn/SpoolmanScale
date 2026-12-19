@@ -232,6 +232,8 @@ static int knownFieldIndex(const char* key) {
 // Cached against the URL it was probed for, so pointing the scale at another
 // instance re-probes without anyone having to remember to invalidate.
 static char    s_fields_probed_for[96] = {0};
+
+
 static uint8_t s_fields_mask = 0;
 
 // Every text field the server has, not just the three this firmware writes.
@@ -425,11 +427,16 @@ int backendUnlinkTag(const char* base_url, int spool_id, const char* uid,
 
 int backendFindSpoolByNativeTag(const char* base_url, const char* uid,
                                 JsonDocument& doc, uint32_t timeout_ms,
-                                JsonDocument* filter, DeserializationError* out_err) {
+                                JsonDocument* filter, DeserializationError* out_err,
+                                bool include_archived) {
   HttpStallTime stall(__func__);   // the loop stands still for this call
   if (!uid || !uid[0]) return BACKEND_NOT_SUPPORTED;
-  if (!backendHasNativeTags()) return notSupported("FindSpoolByNativeTag");
-  return spoolmanFindSpoolByNativeTag(base_url, uid, doc, timeout_ms, filter, out_err);
+  int probe_code = 0;
+  const auto answer = nativeTagsAsk(&probe_code);
+  if (include_archived && answer == NATIVE_PROBE_UNSURE) return nativeProbeLinkCode(probe_code);
+  if (answer != NATIVE_PROBE_PRESENT) return notSupported("FindSpoolByNativeTag");
+  return spoolmanFindSpoolByNativeTag(base_url, uid, doc, timeout_ms, filter, out_err,
+                                     include_archived);
 }
 
 bool backendHasExtraField(const char* key) {
@@ -462,7 +469,7 @@ bool backendHasExtraField(const char* key) {
       s_fields_probed_for[sizeof(s_fields_probed_for) - 1] = '\0';
       return false;
     }
-    if (code != 200 || err) {
+    if (code != 200 || err || !doc.is<JsonArrayConst>()) {
       // Not cached: an unreachable server now says nothing about the fields,
       // and caching a "no" here would keep them off for the whole session.
       logSDf("extra fields: probe failed, code=%d err=%s", code, err.c_str());

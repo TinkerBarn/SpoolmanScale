@@ -1,0 +1,141 @@
+#include "qidi_mifare.h"
+
+#include <ctype.h>
+#include <mutex>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app/app_state.h"
+#include "hardware/nfc.h"
+#include "hardware/sd_logger.h"
+
+namespace {
+constexpr uint8_t BLOCK = 4;
+constexpr size_t UID_BYTES = 4;
+constexpr size_t UID_HEX_STRIDE = 3;
+constexpr size_t UID_STRING_LENGTH = UID_BYTES * UID_HEX_STRIDE - 1;
+constexpr QidiModel MODEL = QidiModel::Plus4;
+constexpr uint8_t FACTORY_KEY[MIFARE_KEY_BYTES] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+// The NFC Forum data key used by the BoxRFID reader. Read only.
+std::mutex observedMutex;
+char observedUid[UID_STRING_LENGTH + 1];
+QidiWriteSelection observedSelection;
+
+constexpr uint8_t NFC_DATA_KEY[MIFARE_KEY_BYTES] = {0xd3, 0xf7, 0xd3, 0xf7, 0xd3, 0xf7};
+
+bool factoryKey(const uint8_t[4], uint8_t key[MIFARE_KEY_BYTES]) {
+  memcpy(key, FACTORY_KEY, sizeof(FACTORY_KEY));
+  return true;
+}
+
+bool ownRecord(const uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES]) {
+  QidiRecord record;
+  return qidiDecodeRecord(blocks[0], record) == QidiRecordStatus::Decoded &&
+         qidiProfileValid(MODEL, record);
+}
+
+bool readForumBlock(const uint8_t uid[4], const char* uid_str, uint8_t (&block)[MIFARE_BLOCK_BYTES]) {
+  const bool opened = nfcAuthMifareSector(QIDI_RECORD_SECTOR, NFC_DATA_KEY, uid, NFC_KEY_A);
+  const bool read = opened && nfcReadMifareBlock(BLOCK, block);
+  bool silent = false;
+  mifareWakeCard(uid, uid_str, &silent);
+  if (opened && !read) logSDf("QIDI: %s opened but block 4 was unreadable", uid_str);
+  return read;
+}
+
+void fillTag(const uint8_t uid[4], const char* uid_str, QidiRecord record) {
+  memset(&g_tag, 0, sizeof(g_tag));
+  memcpy(g_tag.uid, uid, 4);
+  snprintf(g_tag.uid_str, sizeof(g_tag.uid_str), "%s", uid_str);
+  snprintf(g_tag.tray_uuid, sizeof(g_tag.tray_uuid), "%s", uid_str);
+  snprintf(g_tag.decoder, sizeof(g_tag.decoder), "%s", QIDI_DECODER);
+  snprintf(g_tag.material_id, sizeof(g_tag.material_id), "%u", (unsigned)record.material);
+
+  QidiCatalogEntry entry;
+  if (qidiCatalogLookup(MODEL, QidiCatalogKind::Material, record.material, entry)) {
+    snprintf(g_tag.detailed_filament, sizeof(g_tag.detailed_filament), "%s", entry.name);
+    snprintf(g_tag.material, sizeof(g_tag.material), "%s", entry.name);
+    snprintf(g_tag.filament_type, sizeof(g_tag.filament_type), "%s", entry.type);
+    g_tag.temp_min = entry.minTempC;
+    g_tag.temp_max = entry.maxTempC;
+  }
+  if (qidiCatalogLookup(MODEL, QidiCatalogKind::Color, record.color, entry)) {
+    snprintf(g_tag.color_hex, sizeof(g_tag.color_hex), "%s", entry.name);
+    if (spoolColorParse(g_tag.color_hex, &g_tag.color)) g_tag.color_count = 1;
+  }
+  if (qidiCatalogLookup(MODEL, QidiCatalogKind::Vendor, record.vendor, entry))
+    snprintf(g_tag.vendor, sizeof(g_tag.vendor), "%s", entry.name);
+  logSDf("QIDI: %s material=%u color=%u vendor=%u", uid_str, (unsigned)record.material,
+         (unsigned)record.color, (unsigned)record.vendor);
+}
+}
+
+MifareWriteJob qidiMifareJob(QidiRecord record) {
+  MifareWriteJob job = {};
+  job.label = "QIDI";
+  job.sector = QIDI_RECORD_SECTOR;
+  job.data_blocks = 1;
+  job.own_key = factoryKey;
+  job.is_own_record = ownRecord;
+  job.factory_only = true;
+  job.family = TAG_FAMILY_UNKNOWN;
+  qidiEncodeRecord(record, job.data[0]);
+  return job;
+}
+
+bool qidiMifareUidBytes(const char* uid, uint8_t (&bytes)[4]) {
+  if (!uid || strlen(uid) != UID_STRING_LENGTH) return false;
+  for (size_t i = 0; i < sizeof(bytes); ++i) {
+    const char* pair = uid + UID_HEX_STRIDE * i;
+    if (!isxdigit(static_cast<unsigned char>(pair[0])) ||
+        !isxdigit(static_cast<unsigned char>(pair[1])) ||
+        (i + 1 < sizeof(bytes) && pair[2] != ':')) return false;
+    const char hex[] = {pair[0], pair[1], '\0'};
+    bytes[i] = static_cast<uint8_t>(strtoul(hex, nullptr, 16));
+  }
+  return true;
+}
+
+bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
+  uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
+  if (factory == MIFARE_FACTORY_REFUSED) factory = mifareProbeFactory(uid, uid_str);
+  const bool protectedRead = factory == MIFARE_FACTORY_REFUSED;
+  if (protectedRead) {
+    if (!readForumBlock(uid, uid_str, blocks[0])) return false;
+  } else {
+    if (factory != MIFARE_FACTORY_OPENS || !mifareFactoryHeld(uid, blocks) ||
+        !mifareBlockIsBlank(blocks[1]) || !mifareBlockIsBlank(blocks[2])) return false;
+  }
+  QidiRecord record;
+  if (qidiDecodeRecord(blocks[0], record) != QidiRecordStatus::Decoded) return false;
+  // A factory key is used by many plain MIFARE applications. Require a known
+  // profile before interpreting its data as QIDI.
+  if (!qidiProfileValid(MODEL, record) && (!protectedRead || record.vendor != QIDI_VENDOR_ID))
+    return false;
+  const uint32_t revision = qidiCatalogRevision(MODEL);
+  fillTag(uid, uid_str, record);
+  if (revision != qidiCatalogRevision(MODEL)) {
+    memset(&g_tag, 0, sizeof(g_tag));
+    memcpy(g_tag.uid, uid, 4);
+    snprintf(g_tag.uid_str, sizeof(g_tag.uid_str), "%s", uid_str);
+    return false;
+  }
+  std::lock_guard<std::mutex> guard(observedMutex);
+  snprintf(observedUid, sizeof(observedUid), "%s", uid_str);
+  observedSelection = {MODEL, record, revision};
+  g_tag_ready = true;
+  return true;
+}
+
+bool qidiMifareSnapshot(const char* uid, QidiWriteSelection& out) {
+  std::lock_guard<std::mutex> guard(observedMutex);
+  if (!uid || !*uid || strcmp(observedUid, uid)) return false;
+  out = observedSelection;
+  return true;
+}
+
+bool qidiMifareSelection(const char* uid, QidiWriteSelection& out) {
+  return qidiMifareSnapshot(uid, out) && out.revision == qidiCatalogRevision(out.model) &&
+         qidiProfileValid(out.model, out.record);
+}

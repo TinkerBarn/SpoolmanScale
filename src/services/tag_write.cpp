@@ -8,6 +8,7 @@
 #include <ArduinoJson.h>
 #include <lvgl.h>
 #include <stdarg.h>
+#include <mutex>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,8 +24,11 @@
 #include "services/filaman_api.h"
 #include "services/mifare_formats.h"
 #include "services/mifare_write.h"
+#include "services/qidi_mifare.h"
+#include "services/qidi_record.h"
 #include "services/spoolman_actions.h"
 #include "services/tag_link.h"
+#include "services/tag_field.h"
 #include "services/tag_pending.h"
 #include "services/tag_uid.h"
 #include "services/tag_write_internal.h"
@@ -50,6 +54,12 @@ static char      state[12] = "idle";
 static char      message[96] = "";
 static uint8_t   result = TW_NONE;
 static int       linked_spool = 0;
+static TagFormat linked_fmt = TAG_FMT_ACE;
+
+static void noteLinkedSpool(int id, TagFormat fmt) {
+  linked_spool = id;
+  linked_fmt = fmt;
+}
 
 // Raised by a successful erase, taken once by the UI. A flag rather than a
 // call into the screens, because this module belongs to the service layer and
@@ -73,8 +83,9 @@ const char* tagWriteState()   { return state; }
 const char* tagWriteMessage() { return message; }
 uint8_t     tagWriteResultCode() { return result; }
 
-int tagWriteTakeLinkedSpool() {
+int tagWriteTakeLinkedSpool(TagFormat* fmt) {
   const int id = linked_spool;
+  if (fmt && id > 0) *fmt = linked_fmt;
   linked_spool = 0;
   return id;
 }
@@ -126,7 +137,7 @@ static void jobStart(int spool_id, TagFormat fmt) {
 }
 
 bool tagWriteRequest(int spool_id, TagFormat fmt, bool link) {
-  if (pending) return false;
+  if (pending || fmt == TAG_FMT_QIDI) return false;
   if (fmt != TAG_FMT_ERASE && spool_id <= 0) return false;
   pending_id   = spool_id;
   pending_fmt  = fmt;
@@ -205,6 +216,7 @@ const char* tagFormatLabel(uint8_t fmt) {
     case TAG_FMT_ERASE:     return "erase";
     case TAG_FMT_CREALITY:  return "Creality CFS";
     case TAG_FMT_TIGERTAG:  return "TigerTag";
+    case TAG_FMT_QIDI:      return "QIDI";
     default:                return "OpenSpool";
   }
 }
@@ -579,6 +591,7 @@ static bool writeMifareJob(int spool_id, uint8_t fmt, char *name, size_t name_le
 // device screen and the FilaMan trigger both land here when no record came
 // with the request.
 bool tagWriteSpoolNow(int spool_id, TagFormat fmt) {
+  if (fmt == TAG_FMT_QIDI) return false;
   if (spool_id <= 0) return false;
   jobStart(spool_id, fmt);
   char name[48];
@@ -631,10 +644,149 @@ static void eraseMifareTag() {
   }
 }
 
+namespace {
+struct PendingQidiWrite {
+  QidiWriteSelection selection;
+  int spool_id;
+  char uid[TAG_UID_STR_LEN_MIFARE + 1];
+  uint8_t bytes[4];
+  bool link;
+};
+
+std::mutex qidiWriteMutex;
+PendingQidiWrite qidiWriteSlot;
+TagWriteReport qidiWriteReport;
+TagWriteReport qidiPreviousReport;
+uint32_t qidiWriteToken = 0;
+uint32_t qidiPreviousToken = 0;
+bool qidiWriteQueued = false;
+
+void qidiLinkWrittenTag(const PendingQidiWrite& request, TagWriteReport& outcome) {
+  outcome.link_http = tagLinkCheckOwner(request.spool_id, request.uid);
+  if (outcome.link_http == 200)
+    outcome.link_http = tagLinkAfterWrite(request.spool_id, request.uid, /*fresh=*/true);
+  const bool linked = backendWriteOk(outcome.link_http);
+  outcome.link = linked ? TAG_LINK_OK : TAG_LINK_FAIL;
+  if (linked) noteLinkedSpool(request.spool_id, TAG_FMT_QIDI);
+}
+
+TagWriteResult qidiMifareResult(MifareWriteResult result) {
+  switch (result) {
+    case MIFARE_WRITE_OK: return TW_OK;
+    case MIFARE_WRITE_NO_TAG: return TW_ERR_NO_TAG;
+    case MIFARE_WRITE_IS_FORMAT:
+    case MIFARE_WRITE_NOT_BLANK: return TW_ERR_NOT_BLANK;
+    default: return TW_ERR_WRITE;
+  }
+}
+
+TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& outcome) {
+  const auto& selection = request.selection;
+  if (selection.revision != qidiCatalogRevision(selection.model) ||
+      selection.record.vendor != QIDI_VENDOR_ID ||
+      !qidiProfileValid(selection.model, selection.record)) {
+    logSD("QIDI write: catalog changed or the selected profile is invalid");
+    return TW_ERR_WRITE;
+  }
+  if (request.link && !tagQidiLinkSupported()) {
+    outcome.link_http = BACKEND_NOT_SUPPORTED;
+    logSD("QIDI write: this backend cannot safely keep multiple spool tags");
+    return TW_ERR_BACKEND;
+  }
+  JsonDocument spool;
+  const int fetched = backendGetSpoolJson(backendBaseUrl(), request.spool_id, spool);
+  const int holder = fetched == 200 ? tagLinkCheckOwner(request.spool_id, request.uid) : fetched;
+  if (holder != 200 || spool.isNull()) {
+    outcome.link_http = holder;
+    logSDf("QIDI write: could not verify spool %d and tag %s (HTTP %d)",
+           request.spool_id, request.uid, holder);
+    return TW_ERR_BACKEND;
+  }
+  if (selection.revision != qidiCatalogRevision(selection.model)) {
+    logSD("QIDI write: catalog changed during spool lookup");
+    return TW_ERR_WRITE;
+  }
+  const MifareWriteJob job = qidiMifareJob(selection.record);
+  uint8_t uid[4];
+  const auto wrote = mifareWrite(job, uid, request.bytes, nullptr, false);
+  tagCacheMarkDirty();
+  const auto resultCode = qidiMifareResult(wrote);
+  if (resultCode != TW_OK) return resultCode;
+  tagPendingDone(uid, sizeof(uid));
+  snprintf(outcome.name, sizeof(outcome.name), "%s", spool["filament"]["name"] | "");
+  if (request.link) qidiLinkWrittenTag(request, outcome);
+  return TW_OK;
+}
+
+bool qidiWriteTick() {
+  PendingQidiWrite request;
+  {
+    std::lock_guard<std::mutex> guard(qidiWriteMutex);
+    if (!qidiWriteQueued) return false;
+    request = qidiWriteSlot;
+    qidiWriteQueued = false;
+  }
+  TagWriteReport outcome = {};
+  outcome.spool_id = request.spool_id;
+  outcome.fmt = TAG_FMT_QIDI;
+  outcome.code = runQidiWrite(request, outcome);
+  soundPlay(outcome.code == TW_OK ? SND_WRITE_OK : SND_WRITE_FAIL);
+  std::lock_guard<std::mutex> guard(qidiWriteMutex);
+  qidiWriteReport = outcome;
+  return true;
+}
+}
+
+bool tagQidiLinkSupported() {
+  if (!tagLinkKeepsOtherTags()) return false;
+  const auto& spec = tagFieldSelected();
+  return spec.is_native ? backendHasNativeTags() : backendHasExtraField(spec.key);
+}
+
+bool tagQidiSelectionForUid(const char* uid, QidiWriteSelection& out) {
+  return uid && !strcmp(tagCachedUid(), uid) && !strcmp(tagCachedInfo()->fmt, "QIDI") &&
+         qidiMifareSelection(uid, out);
+}
+
+bool tagQidiWritable(const char* uid) {
+  uint8_t bytes[4];
+  return uid && !strcmp(tagCachedUid(), uid) && tagCachedKindCode() == TAG_KIND_MIFARE &&
+         qidiMifareUidBytes(uid, bytes) && mifareFactoryBlank(bytes);
+}
+
+bool tagWriteRequestQidi(int spool_id, const QidiWriteSelection& selection,
+                         const char* uid, bool link, uint32_t* token) {
+  PendingQidiWrite request = {selection, spool_id, {}, {}, link};
+  if (spool_id <= 0 || !qidiMifareUidBytes(uid, request.bytes)) return false;
+  snprintf(request.uid, sizeof(request.uid), "%s", uid);
+  std::lock_guard<std::mutex> guard(qidiWriteMutex);
+  if (qidiWriteReport.code == TW_BUSY) return false;
+  qidiPreviousToken = qidiWriteToken;
+  qidiPreviousReport = qidiWriteReport;
+  qidiWriteReport = {};
+  qidiWriteReport.code = TW_BUSY;
+  qidiWriteReport.fmt = TAG_FMT_QIDI;
+  qidiWriteReport.spool_id = spool_id;
+  if (++qidiWriteToken == 0) ++qidiWriteToken;
+  if (token) *token = qidiWriteToken;
+  qidiWriteSlot = request;
+  qidiWriteQueued = true;
+  return true;
+}
+
+bool tagQidiWriteResult(uint32_t token, TagWriteReport& out) {
+  std::lock_guard<std::mutex> guard(qidiWriteMutex);
+  if (!token) return false;
+  if (token == qidiWriteToken) out = qidiWriteReport;
+  else if (token == qidiPreviousToken) out = qidiPreviousReport;
+  else return false;
+  return true;
+}
+
 void tagWriteTick() {
   refreshCache();
   scanTick();
-  if (!pending) return;
+  if (!pending) { qidiWriteTick(); return; }
   pending = false;
   // Again here: a remote or direct write that ran since the request was
   // parked has ended on a state of its own, and this job must not end silent
@@ -662,7 +814,7 @@ void tagWriteTick() {
       snprintf(m, sizeof(m), "Wrote spool %d (%s) as %s", pending_id, cname, tagFormatLabel(pending_fmt));
       // The page's bind came first; the scale shows the spool, and offers a
       // second tag, once the tag carries it, as after an NTAG write.
-      if (pending_web_cfs && pending_linked) linked_spool = pending_id;
+      if (pending_web_cfs && pending_linked) noteLinkedSpool(pending_id, pending_fmt);
       finish("ok", m, TW_OK);
     }
     return;
@@ -771,7 +923,7 @@ void tagWriteTick() {
       // The tag on the reader now points at this spool, so the screen should
       // say so rather than keep whatever it showed before. Handed over as an
       // id: the lookup repaints the main screen and belongs on the UI side.
-      linked_spool = pending_id;
+      noteLinkedSpool(pending_id, pending_fmt);
       report.link = TAG_LINK_OK;
       if (note[0]) appendf(m, sizeof(m), n, ", linked (%s)", note);
       else         appendf(m, sizeof(m), n, ", linked to the spool");
