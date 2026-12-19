@@ -95,6 +95,9 @@ static String body() {
   h += F("<select id='tg-fmt' style='flex:0 0 auto'>");
   tagFormatOptions(h, g_tagwrite_fmt);
   h += F("</select></div>");
+  // QIDI has its own profile picker and block-4 writer; keep that action
+  // beside the generic format control so it is discoverable on the Tags page.
+  qidiWriteControls(h);
   // The way to the lasting setting, in the names the settings page shows.
   h += F("<p class='hint' style='margin:6px 0 0'>");
   h += T(STR_W_TAG_FMT_ONCE);
@@ -137,7 +140,6 @@ static String body() {
   h += F("</p><p class='hint' style='margin-top:8px'>");
   h += T(STR_W_TAG_COMPARE);
   h += F("</p>");
-  qidiWriteControls(h);
   h += F("</div>");
 
   bambuCatalogCard(h);
