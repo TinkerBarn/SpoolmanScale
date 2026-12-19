@@ -683,7 +683,10 @@ static String tagWriteMessageLocal() {
 static String tagKindLocal() {
   const uint8_t k = tagCachedKindCode();
   if (k == TAG_KIND_NONE) return String("");
-  if (k == TAG_KIND_MIFARE) return String(tagCfsKindText());
+  if (k == TAG_KIND_MIFARE) {
+    if (!strcmp(tagCachedInfo()->fmt, "QIDI")) return String(T(STR_QIDI_FORMAT));
+    return String(tagCfsKindText());
+  }
   if (k == TAG_KIND_VICINITY) return String(T(STR_W_TAG_KIND_VICINITY));
 
   String out = T(STR_W_TAG_KIND_NTAG);

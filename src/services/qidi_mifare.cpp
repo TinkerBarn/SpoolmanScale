@@ -108,7 +108,10 @@ bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
         !mifareBlockIsBlank(blocks[1]) || !mifareBlockIsBlank(blocks[2])) return false;
   }
   QidiRecord record;
-  if (qidiDecodeRecord(blocks[0], record) != QidiRecordStatus::Decoded) return false;
+  const auto decoded = protectedRead
+      ? qidiDecodeAuthenticatedRecord(blocks[0], record)
+      : qidiDecodeRecord(blocks[0], record);
+  if (decoded != QidiRecordStatus::Decoded) return false;
   // A factory key is used by many plain MIFARE applications. Require a known
   // profile before interpreting its data as QIDI.
   if (!qidiProfileValid(MODEL, record) && (!protectedRead || record.vendor != QIDI_VENDOR_ID))

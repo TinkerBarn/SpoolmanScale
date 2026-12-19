@@ -241,6 +241,11 @@ static void recordAndMapping() {
   QidiRecord record;
   assert(qidiDecodeRecord(sample, record) == QidiRecordStatus::Decoded);
   assert(record.material == 1 && record.color == 8 && record.vendor == 1);
+  uint8_t authenticated[QIDI_RECORD_BYTES] = {1, 8, 1};
+  authenticated[15] = 0xA5;
+  assert(qidiDecodeAuthenticatedRecord(authenticated, record) == QidiRecordStatus::Decoded);
+  assert(qidiDecodeRecord(authenticated, record) == QidiRecordStatus::OtherData);
+  assert(qidiDecodeRecord(sample, record) == QidiRecordStatus::Decoded);
   uint8_t encoded[QIDI_RECORD_BYTES];
   qidiEncodeRecord(record, encoded);
   assert(!memcmp(encoded, sample, sizeof(sample)));

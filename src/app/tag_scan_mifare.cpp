@@ -43,6 +43,18 @@ static bool foreign_probed = false;     // this placement had its one try with t
 static int  bambu_refused_scans = 0;    // Bambu scans this placement the card itself refused
 static char cfs_checked_uid[24] = "";   // own CFS tag compared with Spoolman this placement
 
+static void retryQidiAfterBambuMiss(const uint8_t uid[4], const char* uid_str) {
+  if (qidi_decoded || countBambuDataBlocksRead(g_tag) > 0 || secondTagExpectsBambu()) return;
+  const TagFamily family = tagFamilyGet(uid);
+  if (family == TAG_FAMILY_BAMBU || family == TAG_FAMILY_CREALITY ||
+      family == TAG_FAMILY_SNAPMAKER) return;
+  int factory = MIFARE_FACTORY_REFUSED;
+  qidi_decoded = qidiReadMifare(uid, uid_str, factory);
+  if (!qidi_decoded) return;
+  nfc_retry_count = NFC_MAX_RETRIES;
+  last_nfc_check_ms = 0;
+}
+
 // A refusal alone does not tell a foreign key from a weak Bambu chip. On
 // 28.11.2026 a Bambu tag at the edge of the PN7160 field (38 mm) refused
 // sector 0 with 0x03 and read 48/48 on its next attempt. A wrong key is
@@ -394,6 +406,7 @@ void tagscan::tagScanMifare(uint8_t *uid, uint8_t uidLen) {
       scanTag(uid, uidLen);
       if (bambuScanCardRefused()) { bambu_card_refused = true; bambu_refused_scans++; }
       if (countBambuDataBlocksRead(g_tag) > 0) tagFamilySet(uid, TAG_FAMILY_BAMBU);
+      retryQidiAfterBambuMiss(uid, uid_str);
     }
   } else {
     // The "Tag placed" line waits until the scan has settled, so it

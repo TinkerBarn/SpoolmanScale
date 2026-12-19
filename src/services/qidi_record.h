@@ -54,6 +54,20 @@ inline QidiRecordStatus qidiDecodeRecord(const uint8_t (&block)[QIDI_RECORD_BYTE
   return QidiRecordStatus::Decoded;
 }
 
+// Some original tags may carry private bytes after the three documented ID
+// bytes. Read those as a QIDI candidate only after authenticating with the
+// observed QIDI data key. The writer and factory-key recognition retain the
+// strict zero-padding check above.
+inline QidiRecordStatus qidiDecodeAuthenticatedRecord(
+    const uint8_t (&block)[QIDI_RECORD_BYTES], QidiRecord& record) {
+  record = {};
+  if (!block[0] || !block[1] || block[0] > 50 || block[1] > 24) {
+    return QidiRecordStatus::Invalid;
+  }
+  record = {block[0], block[1], block[2]};
+  return QidiRecordStatus::Decoded;
+}
+
 struct QidiProposal {
   QidiRecord record;
   uint32_t revision;
