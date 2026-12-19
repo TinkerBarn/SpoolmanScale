@@ -18,6 +18,8 @@ assert "case 6:  return TAG_FMT_QIDI;" in page
 assert "if(f==='6'){const qf=document.getElementById('qd-write-form');if(qf)qf.requestSubmit();return;}" in page
 assert "qidi-format" in page and "qidi-spool-change" in page
 assert "addEventListener('qidi-ready',tgSync)" in page
+assert "id='qd-write-submit' type='submit' data-ic='wr' hidden disabled" in web_qidi
+assert "STR_QIDI_OVERWRITE_WARN" in web_qidi and "if(recognized)lines.splice(1,0,messages.overwrite);" in web_qidi
 assert "Use the QIDI profile writer" in page
 assert "if (includeQidi) selectOption(h, TAG_FMT_QIDI" in options
 assert "if(tgQidiKnown)qidiEraseTag();else cfsErase();" in page
@@ -25,11 +27,16 @@ assert "srv.on(\"/api/qidi/erase\", HTTP_POST" in web_qidi
 assert "tagQidiEraseRequest(uid.c_str(), &token)" in web_qidi
 assert "mifareErase(job, uid, request.bytes, nullptr)" in write
 assert "request.overwrite = tagQidiSelectionForUid(uid, existing);" in write
+assert "request.selection.record.vendor != QIDI_VENDOR_ID" in write
+assert "qidiProfileValid(out.model, out.record)" not in qidi
 assert "job.factory_only = !protectedKey;" in qidi
 assert "factory == MIFARE_FACTORY_BLANK" in qidi
 assert "factory != MIFARE_FACTORY_OPENS" in qidi
 assert "qidiMifareRawBlockSnapshot" in inspect
 assert "qidiMifareProbeSnapshot" in inspect
+assert "auth_refused" in inspect and "auth_status" in inspect
+assert "factory_key_sector1_data_blocks_hex" in inspect
+assert "data_blocks" in inspect
 assert "block_hex" in inspect
 assert "data-key auth failed" in qidi
 

@@ -46,8 +46,12 @@ static char cfs_checked_uid[24] = "";   // own CFS tag compared with Spoolman th
 static void retryQidiAfterBambuMiss(const uint8_t uid[4], const char* uid_str) {
   if (qidi_decoded || countBambuDataBlocksRead(g_tag) > 0 || secondTagExpectsBambu()) return;
   const TagFamily family = tagFamilyGet(uid);
-  if (family == TAG_FAMILY_BAMBU || family == TAG_FAMILY_CREALITY ||
-      family == TAG_FAMILY_SNAPMAKER) return;
+  const bool exhaustedBambuWithoutData = family == TAG_FAMILY_BAMBU &&
+                                         nfc_retry_count >= NFC_MAX_RETRIES;
+  if ((family == TAG_FAMILY_BAMBU && !exhaustedBambuWithoutData) ||
+      family == TAG_FAMILY_CREALITY || family == TAG_FAMILY_SNAPMAKER) return;
+  if (exhaustedBambuWithoutData)
+    logSDf("QIDI: final fallback for %s after remembered Bambu tag read no blocks", uid_str);
   int factory = MIFARE_FACTORY_REFUSED;
   qidi_decoded = qidiReadMifare(uid, uid_str, factory);
   if (!qidi_decoded) return;

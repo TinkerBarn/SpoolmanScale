@@ -700,21 +700,44 @@ void tagw::refreshCache(bool force) {
         tagInfoJson(&cached_info, cached_raw, sizeof(cached_raw));
       }
     } else {
-      uint8_t block[MIFARE_BLOCK_BYTES];
-      bool authenticated = false;
-      if (qidiMifareProbeSnapshot(g_tag.uid_str, block, authenticated)) {
-        char hex[2 * MIFARE_BLOCK_BYTES + 1];
-        for (size_t i = 0; i < MIFARE_BLOCK_BYTES; ++i)
-          snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", block[i]);
+      QidiMifareProbe probe{};
+      if (qidiMifareProbeSnapshot(g_tag.uid_str, probe)) {
+        char hex[2 * MIFARE_BLOCK_BYTES + 1] = "";
+        char factoryHex[2 * MIFARE_DATA_BLOCKS_MAX * MIFARE_BLOCK_BYTES + 1] = "";
+        if (probe.blockRead) {
+          for (size_t i = 0; i < MIFARE_BLOCK_BYTES; ++i)
+            snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", probe.block[i]);
+        } else {
+          uint8_t held[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
+          if (mifareFactoryHeld(g_tag.uid, held)) {
+            for (size_t i = 0; i < sizeof(held); ++i)
+              snprintf(factoryHex + 2 * i, sizeof(factoryHex) - 2 * i,
+                       "%02X", (&held[0][0])[i]);
+          }
+        }
         snprintf(cached_raw, sizeof(cached_raw),
           "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\","
           "\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64,"
-          "\"qidi_probe\":{\"sector\":1,\"block\":4,\"authenticated\":%s,\"block_hex\":\"%s\"}}",
-          g_tag.uid_str, authenticated ? "true" : "false", hex);
+          "\"qidi_probe\":{\"sector\":1,\"block\":4,\"authenticated\":%s,"
+          "\"block_read\":%s,\"auth_refused\":%s,\"auth_status\":%u,\"block_hex\":\"%s\"},"
+          "\"factory_key_sector1_data_blocks_hex\":\"%s\"}",
+          g_tag.uid_str, probe.authenticated ? "true" : "false", probe.blockRead ? "true" : "false",
+          probe.refused ? "true" : "false", (unsigned)probe.authStatus, hex, factoryHex);
       } else {
-        snprintf(cached_raw, sizeof(cached_raw),
-          "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\",\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64}",
-          g_tag.uid_str);
+        uint8_t held[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
+        if (mifareFactoryHeld(g_tag.uid, held)) {
+          char hex[2 * MIFARE_DATA_BLOCKS_MAX * MIFARE_BLOCK_BYTES + 1];
+          for (size_t i = 0; i < sizeof(held); ++i)
+            snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", (&held[0][0])[i]);
+          snprintf(cached_raw, sizeof(cached_raw),
+            "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\","
+            "\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64,"
+            "\"sector\":1,\"data_blocks\":\"%s\"}", g_tag.uid_str, hex);
+        } else {
+          snprintf(cached_raw, sizeof(cached_raw),
+            "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\",\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64}",
+            g_tag.uid_str);
+        }
       }
     }
     return;

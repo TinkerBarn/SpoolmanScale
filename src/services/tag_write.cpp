@@ -722,8 +722,7 @@ TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& out
 }
 
 TagWriteResult runQidiErase(const PendingQidiWrite& request) {
-  if (request.selection.revision != qidiCatalogRevision(request.selection.model) ||
-      !qidiProfileValid(request.selection.model, request.selection.record)) return TW_ERR_WRITE;
+  if (request.selection.record.vendor != QIDI_VENDOR_ID) return TW_ERR_WRITE;
   const MifareWriteJob job = qidiMifareJob(request.selection.record, request.protected_key);
   uint8_t uid[4];
   const auto erased = mifareErase(job, uid, request.bytes, nullptr);

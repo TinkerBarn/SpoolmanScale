@@ -5168,6 +5168,9 @@ const char* const STRINGS[][3] = {
   { "Die Tag-Zuordnung unterstützt keine zwei UIDs.",
     "The tag association does not support two UIDs.",
     "La liaison ne gère pas deux UID." },  // STR_QIDI_LINK_UNSUPPORTED
+  { "Die QIDI-Daten auf dem Tag werden durch das ausgewählte Profil ersetzt.",
+    "The QIDI data on the tag will be replaced by the selected profile.",
+    "Les données QIDI du tag seront remplacées par le profil choisi." },  // STR_QIDI_OVERWRITE_WARN
 };
 
 StringID tagWriteResultString(uint8_t code) {

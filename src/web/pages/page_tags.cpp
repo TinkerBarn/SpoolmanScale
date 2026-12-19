@@ -506,7 +506,7 @@ static String body() {
          "document.getElementById('tg-uid').textContent="
          "d.uid?(M.onread+' '+d.uid+' ('+d.kind+')'):M.notag;"
          "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;tgQidiKnown=!!d.qidiKnown;"
-         "document.dispatchEvent(new CustomEvent('qidi-reader',{detail:{uid:tgUid,writable:!!d.qidiWritable}}));"
+         "document.dispatchEvent(new CustomEvent('qidi-reader',{detail:{uid:tgUid,writable:!!d.qidiWritable,known:!!d.qidiKnown}}));"
          "tgBackend=d.backend||'';tgCur=d.content||'';tgRaw=d.raw||'';tgMatched=d.matched;tgAdds=!!d.linkadds;tgMaker=!!d.maker;"
          // A MIFARE tag known to be empty is blank here, as on the device.
          "if(d.cfs&&d.cfs.blank&&tgCurI)tgCurI.fmt='blank';cfsPoll(d.cfs);"

@@ -27,11 +27,30 @@ char probeUid[UID_STRING_LENGTH + 1];
 uint8_t probeBlock[MIFARE_BLOCK_BYTES];
 bool probeBlockValid = false;
 bool probeAuthenticated = false;
+bool probeAttempted = false;
+bool probeRefused = false;
+uint8_t probeAuthStatus = NFC_AUTH_STATUS_NONE;
+char lastAuthFailureUid[UID_STRING_LENGTH + 1];
+uint8_t lastAuthFailureStatus = NFC_AUTH_STATUS_NONE;
+bool lastAuthFailureRefused = false;
 
-void rememberProbe(const char* uid, const uint8_t* block, bool authenticated) {
+bool shouldLogAuthFailure(const char* uid, bool refused, uint8_t status) {
+  if (strcmp(lastAuthFailureUid, uid) == 0 && lastAuthFailureRefused == refused &&
+      lastAuthFailureStatus == status) return false;
+  snprintf(lastAuthFailureUid, sizeof(lastAuthFailureUid), "%s", uid);
+  lastAuthFailureRefused = refused;
+  lastAuthFailureStatus = status;
+  return true;
+}
+
+void rememberProbe(const char* uid, const uint8_t* block, bool authenticated,
+                   bool refused, uint8_t authStatus) {
   std::lock_guard<std::mutex> guard(observedMutex);
   snprintf(probeUid, sizeof(probeUid), "%s", uid ? uid : "");
+  probeAttempted = true;
   probeAuthenticated = authenticated;
+  probeRefused = refused;
+  probeAuthStatus = authStatus;
   probeBlockValid = block != nullptr;
   if (block) memcpy(probeBlock, block, sizeof(probeBlock));
   else memset(probeBlock, 0, sizeof(probeBlock));
@@ -61,14 +80,18 @@ bool readForumBlock(const uint8_t uid[4], const char* uid_str, uint8_t (&block)[
   const bool read = opened && nfcReadMifareBlock(BLOCK, block);
   const uint8_t authStatus = nfcLastAuthStatus();
   const bool refused = !opened && nfcLastSectorRefusedByCard();
-  rememberProbe(uid_str, read ? block : nullptr, opened);
+  rememberProbe(uid_str, read ? block : nullptr, opened, refused, authStatus);
   bool silent = false;
   mifareWakeCard(uid, uid_str, &silent);
   if (!opened) {
-    logSDf("QIDI: %s data-key auth failed (%s, status=0x%02X)", uid_str,
-           refused ? "refused" : "no answer", authStatus);
+    if (shouldLogAuthFailure(uid_str, refused, authStatus))
+      logSDf("QIDI: %s data-key auth failed (%s, status=0x%02X)", uid_str,
+             refused ? "refused" : "no answer", authStatus);
   } else if (!read) {
     logSDf("QIDI: %s authenticated but block 4 was unreadable", uid_str);
+    lastAuthFailureUid[0] = '\0';
+  } else {
+    lastAuthFailureUid[0] = '\0';
   }
   return read;
 }
@@ -189,12 +212,15 @@ bool qidiMifareRawBlockSnapshot(const char* uid, uint8_t (&block)[MIFARE_BLOCK_B
   return true;
 }
 
-bool qidiMifareProbeSnapshot(const char* uid, uint8_t (&block)[MIFARE_BLOCK_BYTES],
-                             bool& authenticated) {
+bool qidiMifareProbeSnapshot(const char* uid, QidiMifareProbe& probe) {
   std::lock_guard<std::mutex> guard(observedMutex);
-  if (!uid || !*uid || strcmp(probeUid, uid) || !probeBlockValid) return false;
-  memcpy(block, probeBlock, sizeof(probeBlock));
-  authenticated = probeAuthenticated;
+  if (!uid || !*uid || strcmp(probeUid, uid) || !probeAttempted) return false;
+  if (probeBlockValid) memcpy(probe.block, probeBlock, sizeof(probeBlock));
+  else memset(probe.block, 0, sizeof(probe.block));
+  probe.authenticated = probeAuthenticated;
+  probe.blockRead = probeBlockValid;
+  probe.refused = probeRefused;
+  probe.authStatus = probeAuthStatus;
   return true;
 }
 
@@ -204,6 +230,5 @@ bool qidiMifareUsesProtectedKey(const char* uid) {
 }
 
 bool qidiMifareSelection(const char* uid, QidiWriteSelection& out) {
-  return qidiMifareSnapshot(uid, out) && out.revision == qidiCatalogRevision(out.model) &&
-         qidiProfileValid(out.model, out.record);
+  return qidiMifareSnapshot(uid, out) && out.record.vendor == QIDI_VENDOR_ID;
 }

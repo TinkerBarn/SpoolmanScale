@@ -149,7 +149,9 @@ void writeScript(String& h) {
   h += F(",review:"); h += jsStr(T(STR_QIDI_SELECT_PROFILE));
   h += F(",busy:"); h += jsStr(T(STR_TW_BUSY_WRITE));
   h += F(",confirm:"); h += jsStr(T(STR_QIDI_WRITE));
+  h += F(",overwrite:"); h += jsStr(T(STR_QIDI_OVERWRITE_WARN));
   h += F("};let uid='',candidate=false,revision=0,profileSpool='',busy=false,request=0;"
+         "let recognized=false;"
          "function sync(){"
          "const hex=col.selectedOptions[0]?.text||'';"
          "swatch.style.backgroundColor=/^#[0-9a-f]{6}$/i.test(hex)?hex:'';"
@@ -173,10 +175,11 @@ void writeScript(String& h) {
          "document.addEventListener('qidi-format',e=>{pane.hidden=!e.detail.selected;if(e.detail.selected)refresh();});"
          "document.addEventListener('qidi-spool-change',()=>{if(!pane.hidden)refresh();});"
          "[mat,col].forEach(field=>field.addEventListener('change',sync));"
-         "document.addEventListener('qidi-reader',e=>{uid=e.detail.uid;candidate=e.detail.writable;sync();});"
+         "document.addEventListener('qidi-reader',e=>{uid=e.detail.uid;candidate=e.detail.writable;recognized=e.detail.known;sync();});"
          "document.addEventListener('qidi-catalog',e=>{if(!pane.hidden&&revision!==e.detail.revision)refresh();});"
          "form.addEventListener('submit',async e=>{e.preventDefault();if(submit.disabled)return;"
          "const lines=[messages.confirm,'#'+spool(),mat.selectedOptions[0].text,col.selectedOptions[0].text,uid];"
+         "if(recognized)lines.splice(1,0,messages.overwrite);"
          "const data=new URLSearchParams({spool:spool(),uid,revision,material:mat.value,color:col.value,link:link()?'1':'0'});"
          "busy=true;sync();"
          "if(!await ask(lines.join('\\n'),messages.confirm,false,'wr')){busy=false;sync();return;}"
@@ -220,7 +223,7 @@ void qidiWriteControls(String& h) {
   addSelect(h, "qd-write-color", STR_LBL_L_COLOR);
   h += F("<span id='qd-write-swatch' class='chip' aria-hidden='true'></span>"
          "</div><p id='qd-write-review' class='note'></p>"
-         "<button id='qd-write-submit' type='submit' data-ic='wr' disabled>");
+         "<button id='qd-write-submit' type='submit' data-ic='wr' hidden disabled>");
   h += T(STR_TW_BTN_WRITE);
   h += F("</button><p id='qd-write-state' role='status' class='msg'></p></form></div>");
   writeScript(h);
