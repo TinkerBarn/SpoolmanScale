@@ -39,10 +39,11 @@ static void selectOption(String& h, int value, const char* text, bool selected =
   h += F("</option>");
 }
 
-void tagFormatOptions(String& h, uint8_t selected) {
+void tagFormatOptions(String& h, uint8_t selected, bool includeQidi) {
   // The device's order (tag_settings_screen.cpp), FilaMan last.
   for (uint8_t f : { TAG_FMT_OPENSPOOL, TAG_FMT_TIGERTAG, TAG_FMT_ACE, TAG_FMT_FILAMAN })
     selectOption(h, f, tagFormatLabel(f), f == selected);
+  if (includeQidi) selectOption(h, TAG_FMT_QIDI, tagFormatLabel(TAG_FMT_QIDI), TAG_FMT_QIDI == selected);
 }
 
 static void selectEnd(String& h) { h += F("</select></div></div>"); }

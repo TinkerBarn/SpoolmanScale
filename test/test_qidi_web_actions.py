@@ -8,10 +8,18 @@ web_qidi = (root / "src/web/web_qidi_write.cpp").read_text()
 write = (root / "src/services/tag_write.cpp").read_text()
 inspect = (root / "src/services/tag_inspect.cpp").read_text()
 qidi = (root / "src/services/qidi_mifare.cpp").read_text()
+options = (root / "src/web/pages/page_tags_opts.cpp").read_text()
 
 assert "onclick=" not in page
 assert "addEventListener('click',writeTag)" in page
 assert "addEventListener('click',eraseTag)" in page
+assert "tagFormatOptions(h, g_tagwrite_fmt, true)" in page
+assert "case 6:  return TAG_FMT_QIDI;" in page
+assert "if(f==='6'){const qf=document.getElementById('qd-write-form');if(qf)qf.requestSubmit();return;}" in page
+assert "qidi-format" in page and "qidi-spool-change" in page
+assert "addEventListener('qidi-ready',tgSync)" in page
+assert "Use the QIDI profile writer" in page
+assert "if (includeQidi) selectOption(h, TAG_FMT_QIDI" in options
 assert "if(tgQidiKnown)qidiEraseTag();else cfsErase();" in page
 assert "srv.on(\"/api/qidi/erase\", HTTP_POST" in web_qidi
 assert "tagQidiEraseRequest(uid.c_str(), &token)" in web_qidi
@@ -21,6 +29,8 @@ assert "job.factory_only = !protectedKey;" in qidi
 assert "factory == MIFARE_FACTORY_BLANK" in qidi
 assert "factory != MIFARE_FACTORY_OPENS" in qidi
 assert "qidiMifareRawBlockSnapshot" in inspect
+assert "qidiMifareProbeSnapshot" in inspect
 assert "block_hex" in inspect
+assert "data-key auth failed" in qidi
 
 print("QIDI read retry, raw block, overwrite, and erase paths are wired")

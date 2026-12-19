@@ -139,7 +139,7 @@ void addSelect(String& h, const char* id, StringID caption) {
 
 void writeScript(String& h) {
   h += F("<script>(()=>{const el=k=>document.getElementById('qd-write-'+k),"
-         "open=el('open'),pane=el('pane'),form=el('form'),mat=el('material'),col=el('color'),"
+         "pane=el('pane'),form=el('form'),mat=el('material'),col=el('color'),"
          "state=el('state'),review=el('review'),swatch=el('swatch'),submit=el('submit'),base='/api/qidi/write';"
          "const spool=()=>document.getElementById('tg-id').value,"
          "link=()=>document.getElementById('tg-link').checked;"
@@ -150,10 +150,11 @@ void writeScript(String& h) {
   h += F(",busy:"); h += jsStr(T(STR_TW_BUSY_WRITE));
   h += F(",confirm:"); h += jsStr(T(STR_QIDI_WRITE));
   h += F("};let uid='',candidate=false,revision=0,profileSpool='',busy=false,request=0;"
-         "function sync(){open.disabled=busy||!candidate||!spool();"
+         "function sync(){"
          "const hex=col.selectedOptions[0]?.text||'';"
          "swatch.style.backgroundColor=/^#[0-9a-f]{6}$/i.test(hex)?hex:'';"
-         "submit.disabled=open.disabled||profileSpool!==spool()||!revision||!mat.value||!col.value;}"
+         "submit.disabled=busy||!candidate||!spool()||profileSpool!==spool()||!revision||!mat.value||!col.value;"
+         "document.dispatchEvent(new Event('qidi-ready'));}"
          "async function decode(r){const d=await r.json();if(!r.ok)throw Error(d.error||messages.failed);return d;}"
          "function options(field,pairs,id){field.replaceChildren(new Option('',''));"
          "pairs.forEach(([key,name])=>field.add(new Option(name,key)));field.value=id||'';}"
@@ -169,7 +170,8 @@ void writeScript(String& h) {
          "state.textContent=d.message;busy=false;sync();})"
          ".catch(e=>{if(attempt<3){setTimeout(()=>poll(job,attempt+1),900);return;}"
          "state.textContent=e.message||messages.failed;busy=false;sync();});}"
-         "open.addEventListener('click',()=>{pane.hidden=false;refresh();});"
+         "document.addEventListener('qidi-format',e=>{pane.hidden=!e.detail.selected;if(e.detail.selected)refresh();});"
+         "document.addEventListener('qidi-spool-change',()=>{if(!pane.hidden)refresh();});"
          "[mat,col].forEach(field=>field.addEventListener('change',sync));"
          "document.addEventListener('qidi-reader',e=>{uid=e.detail.uid;candidate=e.detail.writable;sync();});"
          "document.addEventListener('qidi-catalog',e=>{if(!pane.hidden&&revision!==e.detail.revision)refresh();});"
@@ -212,9 +214,7 @@ void qidiWriteRoutes(WebServer& srv) {
 }
 
 void qidiWriteControls(String& h) {
-  h += F("<p><button id='qd-write-open' type='button' class='quiet' disabled>");
-  h += T(STR_QIDI_WRITE);
-  h += F("</button></p><div id='qd-write-pane' hidden>"
+  h += F("<div id='qd-write-pane' hidden>"
          "<form id='qd-write-form'><div class='inrow'>");
   addSelect(h, "qd-write-material", STR_LBL_MATERIAL);
   addSelect(h, "qd-write-color", STR_LBL_L_COLOR);

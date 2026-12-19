@@ -13,4 +13,4 @@ void tagOptsRoutes(WebServer& srv);
 // The formats the scale writes after a link, as <option>s in the device's
 // order, with the one given selected. The tag page's write selector starts
 // from the same list and the scale's current format.
-void tagFormatOptions(String& h, uint8_t selected);
+void tagFormatOptions(String& h, uint8_t selected, bool includeQidi = false);

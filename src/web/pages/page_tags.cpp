@@ -86,14 +86,14 @@ static String body() {
          "<div class='field' style='margin-top:14px'><label>");
   h += T(STR_W_TAG_SPOOL);
   h += F("</label><div class='inrow'>"
-         "<input id='tg-id' type='number' min='1' oninput='loadPreview()'>"
-         "<select id='tg-pick' onchange='pickSpool()' style='min-width:210px'></select>");
+         "<input id='tg-id' type='number' min='1'>"
+         "<select id='tg-pick' style='min-width:210px'></select>");
   // Starts from the scale's own format (tag options on the settings page),
   // the one it would write after a link. A change here is for this write
   // only: that setting sits behind the settings gate, this page behind
   // maintenance.
   h += F("<select id='tg-fmt' style='flex:0 0 auto'>");
-  tagFormatOptions(h, g_tagwrite_fmt);
+  tagFormatOptions(h, g_tagwrite_fmt, true);
   h += F("</select></div>");
   // QIDI has its own profile picker and block-4 writer; keep that action
   // beside the generic format control so it is discoverable on the Tags page.
@@ -445,7 +445,8 @@ static String body() {
          // writable, and the write itself says so if it does not fit.
          // A MIFARE tag is written only as Creality CFS, and only when the
          // scale says this one can take it (services/cfs_offer).
-         "const cf=tgKindCode===1&&!!tgCfs.ok,ro=tgKindCode===3||(tgKindCode===1&&!cf);"
+         "const qidi=fs&&fs.value==='6';"
+         "const cf=tgKindCode===1&&!!tgCfs.ok,ro=!qidi&&(tgKindCode===3||(tgKindCode===1&&!cf));"
          // Any tag can be linked, a read-only one included; it needs a spool.
          "const lk=document.getElementById('tg-lnk');"
          "if(lk)lk.disabled=!tgUid||!parseInt(document.getElementById('tg-id').value);"
@@ -458,6 +459,8 @@ static String body() {
          ":(tgLinked?M.relink.replace('%s',tgLinked):(cfsOn()?CF.link:''));"
          "b.classList.toggle('busy',tgState==='pending');"
          "if(tgState==='pending'){b.disabled=true;b.textContent=M.busybtn;if(er)er.disabled=true;return;}"
+         "if(qidi){const qs=document.getElementById('qd-write-submit');b.disabled=!qs||qs.disabled;b.textContent=M.write;"
+         "if(er)er.disabled=!tgQidiKnown;return;}"
          "if(ro){b.disabled=true;b.textContent=M.write;if(er)er.disabled=tgKindCode===1?!(tgCfs.rec||tgQidiKnown):true;return;}"
          "if(er)er.disabled=tgKindCode===1?!(tgCfs.rec||tgQidiKnown):(!tgUid||tgCur=='blank');"
          "if(!tgNew){b.disabled=true;b.textContent=M.write;return;}"
@@ -469,6 +472,7 @@ static String body() {
          "else{b.disabled=false;b.textContent=tgCur&&tgCur!='blank'?M.over:M.write;}}"
          "function loadPreview(){const v=parseInt(document.getElementById('tg-id').value);"
          "const f=document.getElementById('tg-fmt').value;"
+         "if(f==='6'){tgNew='';tgNewI=null;tgNeed=0;tgCfsPrev=null;tgSync();return;}"
          "if(!v){document.getElementById('tg-pick').value='';tgNew='';tgNewI=null;tgCfsPrev=null;tgSync();return;}"
          "fetch('/api/tag/preview?id='+v+'&fmt='+f).then(r=>r.json()).then(d=>{"
          // An answer overtaken by the next keystroke is dropped: it would
@@ -484,7 +488,8 @@ static String body() {
          // Back to "pick a spool" empties the number too, or the preview of
          // the spool picked before would stay standing.
          "function pickSpool(){const p=document.getElementById('tg-pick');"
-         "document.getElementById('tg-id').value=p.value||'';loadPreview();}"
+         "document.getElementById('tg-id').value=p.value||'';loadPreview();"
+         "document.dispatchEvent(new CustomEvent('qidi-spool-change'));}"
          // 202 means the device is still fetching; asked again until it is not.
          "function loadSpools(n){const p=document.getElementById('tg-pick');if(!p)return;"
          "if(!n)setOpt(p,M.pick);"
@@ -587,12 +592,13 @@ static String body() {
          "fetch('/api/tag/write',{method:'POST',body:'0,2,0'})"
          ".then(r=>r.json()).then(d=>{if(d.ok)stat('busy',M.queued,M.keep,true);else stat('bad',M.twref,'');})"
          ".catch(()=>{});after();});}"
-         "async function writeTag(){if(cfsOn()){cfsWrite();return;}"
+         "async function writeTag(){const f=document.getElementById('tg-fmt').value;"
+         "if(f==='6'){const qf=document.getElementById('qd-write-form');if(qf)qf.requestSubmit();return;}"
+         "if(cfsOn()){cfsWrite();return;}"
          "tlAsked='';const v=parseInt(document.getElementById('tg-id').value);"
          "if(!v){stat('bad',M.pickf,'');return;}"
          // Same question as the device: a maker's signature cannot be put back.
          "if(tgMaker&&!await ask(M.maker,M.over,true,'wr'))return;"
-         "const f=document.getElementById('tg-fmt').value;"
          "const l=document.getElementById('tg-link').checked?1:0;"
          "tgWroteId=l?v:0;tgWroteAt=Date.now();tgT2Off=false;"
          // The tag goes along, so a write that links is checked against the
@@ -621,7 +627,11 @@ static String body() {
          "if(t.dataset.t2=='start'){fetch('/api/tag/second',{method:'POST',body:'start,'+tgWroteId}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='qidi'){fetch('/api/tag/second',{method:'POST',body:'qidi,'+t.dataset.spool+','+tgUid}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='cancel'){fetch('/api/tag/second',{method:'POST',body:'cancel'}).catch(()=>{});after();}});"
-         "document.getElementById('tg-fmt').addEventListener('change',loadPreview);"
+         "document.getElementById('tg-fmt').addEventListener('change',()=>{const f=document.getElementById('tg-fmt').value;"
+         "document.dispatchEvent(new CustomEvent('qidi-format',{detail:{selected:f==='6'}}));loadPreview();});"
+         "document.addEventListener('qidi-ready',tgSync);"
+         "document.getElementById('tg-id').addEventListener('input',()=>{loadPreview();document.dispatchEvent(new CustomEvent('qidi-spool-change'));});"
+         "document.getElementById('tg-pick').addEventListener('change',pickSpool);"
          "document.getElementById('tg-btn').addEventListener('click',writeTag);"
          "document.getElementById('tg-erase').addEventListener('click',eraseTag);"
          "tgPoll();setInterval(tgPoll,3000);loadSpools();tgSync();});"
@@ -638,6 +648,7 @@ static TagFormat fmtFromInt(int f) {
     case 3:  return TAG_FMT_FILAMAN;
     case 4:  return TAG_FMT_CREALITY;
     case 5:  return TAG_FMT_TIGERTAG;
+    case 6:  return TAG_FMT_QIDI;
     default: return TAG_FMT_OPENSPOOL;
   }
 }
@@ -902,6 +913,10 @@ static void routes(WebServer &srv) {
     uid.trim();
     const int asked = c4 < 0 ? -1 : body.substring(c4 + 1).toInt();
     const TagFormat tf = fmtFromInt(fmt);
+    if (tf == TAG_FMT_QIDI) {
+      srv.send(409, "application/json", "{\"error\":\"Use the QIDI profile writer\"}");
+      return;
+    }
     tagLinkReportClear();
     // A MIFARE tag goes its own way: written only as CFS and always bound, and
     // erased only with its uid, which an NTAG erase does not send.
