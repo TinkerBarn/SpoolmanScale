@@ -107,6 +107,10 @@ bool nfcReadMifareBlock(uint8_t block, uint8_t data[16]);
 // on a refused key only halts the card a second time.
 bool nfcAuthMifareSector(int sector, const uint8_t key[6], const uint8_t uid[4],
                          uint8_t key_type);
+// Authenticate the exact data block. QIDI's reader authenticates block 4
+// before reading it; on PN532 this also matches its PC/SC command sequence.
+bool nfcAuthMifareBlock(uint8_t block, const uint8_t key[6], const uint8_t uid[4],
+                        uint8_t key_type);
 // Writes one 16 byte block of the sector authenticated last.
 bool nfcWriteMifareBlock(uint8_t block, const uint8_t data[16]);
 bool nfcReadNtagPage(uint8_t page, uint8_t* data);

@@ -8,7 +8,7 @@
 // ============================================================
 //  WEB JOBS
 //
-//  Four things a browser can ask for take seconds to answer: a test of the
+//  Several things a browser can ask for take seconds to answer: a test of the
 //  backend address, the spool list for the tags page, the GitHub check and
 //  the release notes. Answered inside the HTTP handler they held the loop
 //  task - display, scale, NFC, FilaMan's device protocol - for up to eight
@@ -35,7 +35,8 @@ enum WebJobKind : uint8_t {
   WJ_GH_CHECK,    // the latest tag on the chosen channel, TLS
   WJ_GH_NOTES,    // one release's notes, TLS
   WJ_BAMBU_CATALOG, // BambuStudio's colour table, TLS, converted and stored
-  WJ_NET_PROBE     // timing requests to the backend, see web_net_probe.h
+  WJ_NET_PROBE,    // timing requests to the backend, see web_net_probe.h
+  WJ_QIDI_CATALOG  // read the printer CFG for validation or import
 };
 
 enum WebJobState : uint8_t {
@@ -57,8 +58,8 @@ struct WebJobResult {
   String body;        // a ready made reply body, for the jobs that have one
 };
 
-// Starts a job. `arg` is the release tag for WJ_GH_NOTES, unused otherwise;
-// `flag` is the pre-release channel for WJ_GH_CHECK. False when a job is
+// Starts a job. QIDI takes the resolved CFG URL and an install flag.
+// GH_NOTES takes a tag, GH_CHECK the pre-release flag. False when a job is
 // already running or the heap is too low for a second task.
 bool webJobStart(WebJobKind kind, const char* arg, bool flag);
 

@@ -4628,20 +4628,20 @@ const char* const STRINGS[][3] = {
   { "Filament auf der vollen Spule, %d bis %d g", "Filament on the spool when full, %d to %d g",
     "Filament de la bobine pleine, %d à %d g" },  // STR_OPT_FULL_RANGE
   // ── Embedding from any address (issue #78) ──
-  { "Von jeder Adresse einbetten",
-    "Embed from any address",
+  { "Dashboard-Einbettung erlauben",
+    "Allow dashboard embedding",
     "Intégrer depuis toute adresse" },  // STR_EMBED_ANY
-  { "Backend per Name oder IP öffnen",
-    "Open the backend by name or IP",
+  { "Auch für lokale Dashboards",
+    "Also for local dashboards",
     "Ouvrir le backend par nom ou IP" },  // STR_EMBED_ANY_SUB
-  { "An: Das Backend zeigt die Waage in seiner Seite, egal ob du es über seinen Namen oder seine IP öffnest (über http). Dafür darf dann auch jede andere Seite, die in diesem Browser offen ist, die Waage einbetten und eigene Knöpfe darüberlegen und so anklicken lassen, was die Weboberfläche freigibt. Flashen, Löschen und Neustart bleiben gesperrt, solange „Wartung“ aus ist.\n\nAus: Nur die auf der Waage eingetragene Backend-Adresse darf sie einbetten.",
-    "On: the backend shows the scale in its page whether you open it by its name or by its IP (over http). In exchange, any other page open in this browser may then embed the scale too, lay its own buttons over it and so get clicked whatever the web interface allows. Flashing, erasing and restarting stay locked as long as \"Maintenance\" is off.\n\nOff: only the backend address entered on the scale may embed it.",
+  { "An: Jede Website kann die Waage in einem iframe anzeigen. Nur in vertrauenswürdigen Umgebungen aktivieren. Wartungssperren bleiben bestehen.\n\nAus: Die bisherige Einschränkung gilt.",
+    "On: any website can display the scale in an iframe. Enable only in a trusted environment. Maintenance locks remain in effect.\n\nOff: existing restrictions apply.",
     "Activé : le backend affiche la balance dans sa page, que vous l'ouvriez par son nom ou son IP (en http). Mais toute autre page ouverte dans ce navigateur peut alors aussi l'intégrer, poser ses boutons dessus et faire cliquer ce que l'interface web autorise. Flashage, effacement et redémarrage restent bloqués tant que Maintenance est désactivé.\n\nDésactivé : seule l'adresse du backend saisie sur la balance peut l'intégrer." },  // STR_EMBED_ANY_INFO
   { "%s im Browser über http öffnen, unter dieser oder einer anderen Adresse",
     "Open %s in the browser over http, at this address or any other",
     "Ouvrez %s dans le navigateur en http, à cette adresse ou à une autre" },  // STR_W_EMBED_OPEN_ANY
-  { "„Von jeder Adresse einbetten“ ist an: Die Waage erscheint unter Name und IP gleichermaßen, solange das Backend über http geöffnet ist. Dafür dürfte auch jede andere Seite in diesem Browser sie einbetten.",
-    "\"Embed from any address\" is on: the scale shows under a name and an IP alike, as long as the backend is opened over http. In exchange, any other page in this browser could embed it as well.",
+  { "Dashboard-Einbettung ist an: Jede Website kann die Waage in einem iframe anzeigen.",
+    "Dashboard embedding is on: any website can display the scale in an iframe.",
     "« Intégrer depuis toute adresse » est activé : la balance s'affiche sous un nom comme sous une IP, tant que le backend est ouvert en http. En contrepartie, toute autre page de ce navigateur pourrait aussi l'intégrer." },  // STR_W_EMBED_NOTE_ANY
   // ── Diagnosis: a stored zero that holds a load (Issue #102) ──
   { "Nullpunkt passt nicht", "Zero point is off", "Point zéro décalé" },  // STR_DIAG_ZERO_BANNER
@@ -5126,14 +5126,14 @@ const char* const STRINGS[][3] = {
     "Fichier officiall_filas_list.cfg" },  // STR_W_QIDI_FILE
   { "Katalog hochladen",              "Upload catalog",                "Importer" },  // STR_W_QIDI_UPLOAD
   { "Werkstand laden",                "Restore default",               "Catalogue initial" },  // STR_W_QIDI_RESET
-  { "Den hochgeladenen Katalog durch den mitgelieferten ersetzen?",
-    "Replace the uploaded catalog with the built-in catalog?",
+  { "Den importierten Katalog durch den mitgelieferten ersetzen?",
+    "Replace the imported catalog with the built-in catalog?",
     "Remplacer le catalogue importé par le catalogue initial ?" },  // STR_W_QIDI_RESET_CONFIRM
   { "Mitgelieferter Katalog. %u Materialien, %u Farben, %u Hersteller.",
     "Built-in catalog. %u materials, %u colors, %u vendors.",
     "Catalogue initial. %u matériaux, %u couleurs, %u marques." },  // STR_W_QIDI_BUILTIN
-  { "Hochgeladener Katalog (Import: %s). %u Materialien, %u Farben, %u Hersteller.",
-    "Uploaded catalog (imported: %s). %u materials, %u colors, %u vendors.",
+  { "Importierter Katalog (%s). %u Materialien, %u Farben, %u Hersteller.",
+    "Imported catalog (%s). %u materials, %u colors, %u vendors.",
     "Catalogue importé (%s). %u matériaux, %u couleurs, %u marques." },  // STR_W_QIDI_IMPORTED
   { "Zugriff auf den Katalog fehlgeschlagen.", "Could not access the catalog.",
     "Accès au catalogue impossible." },  // STR_W_QIDI_SAVE_FAILED
@@ -5171,6 +5171,109 @@ const char* const STRINGS[][3] = {
   { "Die QIDI-Daten auf dem Tag werden durch das ausgewählte Profil ersetzt.",
     "The QIDI data on the tag will be replaced by the selected profile.",
     "Les données QIDI du tag seront remplacées par le profil choisi." },  // STR_QIDI_OVERWRITE_WARN
+  { "Der Zugriff auf Sektor 1 wurde mit QIDI- und Standardschlüssel abgewiesen. Die Waage kann diesen Tag derzeit weder lesen noch ändern.",
+    "Sector 1 rejected both the QIDI and factory keys. The scale cannot read or change this tag yet.",
+    "Le secteur 1 a refusé la clé QIDI et la clé d'usine. La balance ne peut pas encore lire ni modifier ce tag." },  // STR_QIDI_WEB_UNKNOWN
+  { "Leerer QIDI-kompatibler MIFARE-Tag erkannt. Das gewählte Profil wird nach Bestätigung geschrieben.",
+    "Blank QIDI-compatible MIFARE tag detected. The selected profile will be written after confirmation.",
+    "Tag MIFARE compatible QIDI vierge détecté. Le profil choisi sera écrit après confirmation." },  // STR_QIDI_WEB_READY
+  { "QIDI-Daten werden beim Schreiben ersetzt und beim Leeren gelöscht. Beides erfordert Bestätigung.",
+    "Writing replaces QIDI data; erase deletes it. Both require confirmation.",
+    "Les données QIDI sont remplacées ou effacées après confirmation." },  // STR_QIDI_WEB_OVERWRITE
+  { "MIFARE Classic, Zugriff nicht bestätigt", "MIFARE Classic, access not verified",
+    "MIFARE Classic, accès non vérifié" },  // STR_QIDI_WEB_ACCESS_UNKNOWN
+  { "Material-ID", "Material ID",
+    "ID mat." },  // STR_QIDI_MATERIAL_ID
+  { "Farb-ID", "Color ID",
+    "ID coul." },  // STR_QIDI_COLOR_ID
+  { "Hersteller-ID", "Manufacturer ID",
+    "ID fabricant" },  // STR_QIDI_VENDOR_ID
+  { "QIDI Tag Daten auswählen:", "Choose QIDI tag data:",
+    "Données du tag QIDI :" },  // STR_QIDI_DATA_SELECT
+  { "Typ",                                     "Type",                                "Type" },  // STR_QIDI_TYPE
+  { "-- Typ auswählen --", "-- Choose type --",
+    "-- Type --" },  // STR_QIDI_PICK_TYPE
+  { "-- Farbe auswählen --", "-- Choose colour --",
+    "-- Couleur --" },  // STR_QIDI_PICK_COLOR
+  { "Weiß", "White",
+    "Blanc" },  // STR_QIDI_COLOR_WHITE
+  { "Schwarz", "Black",
+    "Noir" },  // STR_QIDI_COLOR_BLACK
+  { "Silber", "Silver",
+    "Argent" },  // STR_QIDI_COLOR_SILVER
+  { "Limettengrün", "Lime Green",
+    "Vert citron" },  // STR_QIDI_COLOR_LIME_GREEN
+  { "Frühlingsgrün", "Spring Green",
+    "Vert vif" },  // STR_QIDI_COLOR_SPRING_GREEN
+  { "Blau", "Blue",
+    "Bleu" },  // STR_QIDI_COLOR_BLUE
+  { "Pink", "Pink",
+    "Rose" },  // STR_QIDI_COLOR_PINK
+  { "Gelb", "Yellow",
+    "Jaune" },  // STR_QIDI_COLOR_YELLOW
+  { "Dunkelgrün", "Dark Green",
+    "Vert foncé" },  // STR_QIDI_COLOR_DARK_GREEN
+  { "Hellblau", "Light Blue",
+    "Bleu clair" },  // STR_QIDI_COLOR_LIGHT_BLUE
+  { "Königsblau", "Royal Blue",
+    "Bleu roi" },  // STR_QIDI_COLOR_ROYAL_BLUE
+  { "Lavendel", "Lavender",
+    "Lavande" },  // STR_QIDI_COLOR_LAVENDER
+  { "Gold",                                    "Gold",                                "Or" },  // STR_QIDI_COLOR_GOLD
+  { "Marineblau", "Navy",
+    "Marine" },  // STR_QIDI_COLOR_NAVY
+  { "Himmelblau", "Sky Blue",
+    "Bleu ciel" },  // STR_QIDI_COLOR_SKY_BLUE
+  { "Violett", "Purple",
+    "Violet" },  // STR_QIDI_COLOR_PURPLE
+  { "Koralle", "Coral",
+    "Corail" },  // STR_QIDI_COLOR_CORAL
+  { "Rot", "Red",
+    "Rouge" },  // STR_QIDI_COLOR_RED
+  { "Beige", "Beige",
+    "Beige" },  // STR_QIDI_COLOR_BEIGE
+  { "Grau", "Grey",
+    "Gris" },  // STR_QIDI_COLOR_GREY
+  { "Braun", "Brown",
+    "Brun" },  // STR_QIDI_COLOR_BROWN
+  { "Khaki", "Khaki",
+    "Kaki" },  // STR_QIDI_COLOR_KHAKI
+  { "Orange", "Orange",
+    "Orange" },  // STR_QIDI_COLOR_ORANGE
+  { "Hellbraun", "Tan",
+    "Brun clair" },  // STR_QIDI_COLOR_TAN
+  { "QIDI-Drucker (optional)", "QIDI printer (optional)",
+    "QIDI (facultatif)" },  // STR_W_QIDI_PRINTER_URL
+  { "Verbindung testen", "Test connection",
+    "Tester le lien" },  // STR_W_QIDI_PRINTER_TEST
+  { "CFG vom Drucker laden", "Download CFG from printer",
+    "Charger le fichier CFG" },  // STR_W_QIDI_PRINTER_DOWNLOAD
+  { "Katalog vom Drucker konnte nicht geladen werden.",
+    "Could not load the catalog from the printer.",
+    "Catalogue indisponible sur l’imprimante." },  // STR_W_QIDI_PRINTER_FAILED
+  { "Ungültige Druckeradresse. Bitte IP, DNS-Namen oder URL eingeben.",
+    "Invalid printer address. Enter an IP address, DNS name or URL.",
+    "Adresse invalide. Saisissez une IP, un nom DNS ou une URL." },  // STR_W_QIDI_PRINTER_INVALID
+  { "Druckeradresse konnte nicht gespeichert werden.",
+    "Could not save the printer address.",
+    "Enregistrement de l’adresse impossible." },  // STR_W_QIDI_PRINTER_SAVE_FAILED
+  { "Die Waage ist beschäftigt. Bitte später erneut versuchen.",
+    "The scale is busy. Please try again later.",
+    "Balance occupée. Réessayez plus tard." },  // STR_W_QIDI_PRINTER_BUSY
+  { "Bitte die Verbindung zum Drucker erneut testen.",
+    "Please test the printer connection again.",
+    "Testez à nouveau la connexion." },  // STR_W_QIDI_PRINTER_TEST_REQUIRED
+  { "IP-Adresse, DNS-Name oder URL. Ohne Protokoll verwendet die Waage HTTP.",
+    "IP address, DNS name or URL. The scale uses HTTP by default.",
+    "IP, nom DNS ou URL. HTTP par défaut." },  // STR_W_QIDI_PRINTER_HINT
+  { "Druckeradresse gespeichert.", "Printer address saved.",   "Adresse enregistrée." },  // STR_W_QIDI_PRINTER_SAVED
+  { "Druckeradresse entfernt.",    "Printer address removed.", "Adresse retirée." },  // STR_W_QIDI_PRINTER_REMOVED
+  { "Druckeradresse gespeichert. Katalog geprüft.",
+    "Printer address saved. Catalog validated.",
+    "Adresse enregistrée. Catalogue valide." },  // STR_W_QIDI_PRINTER_READY
+  { "Materialtyp", "Material type", "Type de matériau" },
+  { "Trocknungsbereich Box", "Drying box range", "Plage de séchage de la box" },
+  { "Materialart", "Filament", "Filament" },
 };
 
 StringID tagWriteResultString(uint8_t code) {

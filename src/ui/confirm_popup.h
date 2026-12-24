@@ -30,3 +30,4 @@ void closeConfirmPopups();
 void showBamBuddyCapPopup(float measured_g, float label_g);
 
 constexpr int CONFIRM_U1_OVERWRITE = 8;
+constexpr int CONFIRM_QIDI_SECOND_TAG_OVERWRITE = 9;

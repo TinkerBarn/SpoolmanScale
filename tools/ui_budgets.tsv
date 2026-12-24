@@ -595,3 +595,9 @@ STR_PRN_DONE_NO_QR	20	360	NEVER	src/ui/print_card.cpp result title
 # The end time in the AMS view status line, 456 px; French
 # writes 14h35, an h wider than the colon.
 STR_AMSV_CLOCK	16	456	NEVER	src/ui/ams_job_row.cpp status line, AMSV_STATUS_W
+
+# Browser-only QIDI color labels. The narrowest picker field is 220 px; the
+# 170 px text budget leaves room for the swatch, arrow, gaps, and button padding.
+STR_QIDI_COLOR_SILVER	24	170	NEVER	src/web/web_qidi_write.cpp browser color picker, 220 px minimum field
+STR_QIDI_COLOR_PINK	12	170	NEVER	src/web/web_qidi_write.cpp browser color picker, 220 px minimum field
+STR_QIDI_COLOR_RED	24	170	NEVER	src/web/web_qidi_write.cpp browser color picker, 220 px minimum field

@@ -18,6 +18,7 @@
 #include "services/spoolman_actions.h"
 #include "services/tag_tiger.h"
 #include "services/tag_write.h"
+#include "second_tag_popup.h"
 #include "dried_action.h"
 #include "more_info_screen.h"
 #include "app/deferred_actions.h"
@@ -537,6 +538,7 @@ void showConfirmPopup(const char* msg, int action) {
     // 6 = reset the calibration. The flag again: it writes NVS and rebuilds
     // the screen this button was opened from.
     if (act == 6) cal_reset_pending = true;
+    if (act == CONFIRM_QIDI_SECOND_TAG_OVERWRITE) secondTagQidiOverwriteConfirmed();
   }, LV_EVENT_CLICKED, NULL);
   lv_obj_t *lbl_ja = lv_label_create(btn_ja);
   lv_label_set_text(lbl_ja, T(action == 7 ? STR_BTN_FREE_TAG : STR_BTN_CONFIRMED));
@@ -549,7 +551,11 @@ void showConfirmPopup(const char* msg, int action) {
   lv_obj_set_pos(btn_nein, 218, BTN_Y);
   lv_obj_set_style_radius(btn_nein, 8, 0);
   lv_obj_set_style_shadow_width(btn_nein, 0, 0);
-  lv_obj_add_event_cb(btn_nein, [](lv_event_t *e){ closeConfirmPopup(); }, LV_EVENT_CLICKED, NULL);
+  lv_obj_add_event_cb(btn_nein, [](lv_event_t *e){
+    const int act = confirm_action;
+    closeConfirmPopup();
+    if (act == CONFIRM_QIDI_SECOND_TAG_OVERWRITE) secondTagQidiOverwriteCancelled();
+  }, LV_EVENT_CLICKED, NULL);
   lv_obj_t *lbl_nein = lv_label_create(btn_nein);
   // Keeping the tag is a fine answer after an archive, not a cancel.
   lv_label_set_text(lbl_nein, T(action == 7 ? STR_TW_BTN_KEEP : STR_CANCEL));

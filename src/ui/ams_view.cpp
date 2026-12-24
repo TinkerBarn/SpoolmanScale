@@ -462,7 +462,7 @@ static void tileClicked(lv_event_t* e) {
   }
 
   if (!s_cb) return;
-  if (backendU1Active() && (!s_state->valid || strcmp(s_state->state, "standby") != 0)) {
+  if (backendU1Active() && (!s_state->valid || strcmp(s_state->state, "printing") == 0)) {
     setStatus(T(STR_U1_NOT_STANDBY));
     return;
   }
@@ -1275,7 +1275,7 @@ static void drawStatusRow() {
   char what[96];
   statusWhat(what, sizeof(what));
   if (backendU1Active()) {
-    const bool ready = s_state->valid && s_state->connected && strcmp(s_state->state, "standby") == 0;
+    const bool ready = s_state->valid && s_state->connected && strcmp(s_state->state, "printing") != 0;
     if (s_mode == AMS_VIEW_PICK && !ready) copyT(what, sizeof(what), STR_U1_NOT_STANDBY);
     else if (ready) copyT(what, sizeof(what), STR_AMSV_STATE_IDLE);
     else if (strcmp(s_state->state, "printing") == 0) copyT(what, sizeof(what), STR_AMSD_PRINTING);

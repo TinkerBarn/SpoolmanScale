@@ -20,3 +20,6 @@ struct QidiMifareProbe {
 bool qidiMifareProbeSnapshot(const char* uid, QidiMifareProbe& probe);
 bool qidiMifareUsesProtectedKey(const char* uid);
 bool qidiMifareSelection(const char* uid, QidiWriteSelection& out);
+bool qidiMifareBlankSnapshot(const char* uid, bool& protectedKey);
+void qidiMifareForget(const char* uid);
+void qidiMifareMarkBlank(const char* uid, bool protectedKey);

@@ -80,10 +80,10 @@ bool addEntry(Parser& p, Kind kind, const QidiCatalogEntry& entry) {
 
 bool finishMaterial(Parser& p) {
   if (p.section != Section::Material) return true;
-  if (p.materialKeys != MATERIAL_KEYS) return false;
   const auto& m = p.material;
   if (!m.name[0]) return !m.type[0] && !m.minTempC && !m.maxTempC &&
                          !m.boxMinTempC && !m.boxMaxTempC;
+  if (p.materialKeys != MATERIAL_KEYS) return false;
   if (!m.type[0]) return false;
   if (m.maxTempC && m.minTempC > m.maxTempC) return false;
   if (m.boxMaxTempC && m.boxMinTempC > m.boxMaxTempC) return false;

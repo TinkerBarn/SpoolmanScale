@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION "v0.9.4-private.5"
+#define FW_VERSION "v0.9.9-private.1"
 #define FW_PRIVATE_BUILD 1
 #define DONATION_URL "ko-fi.com/formfollowsfunction"
 

@@ -257,7 +257,9 @@ static int checkAssignment(const char* base, U1Target target, uint32_t timeout_m
   JsonDocument doc;
   if (queryState(base, doc, timeout_ms) != 200) return -1;
   const JsonObjectConst state = doc["result"]["status"];
-  if (strcmp(state["print_stats"]["state"] | "", "standby")) return -5;
+  const char* printer_state = state["print_stats"]["state"] | "";
+  if (!printer_state[0] || !strcmp(printer_state, "unknown")) return -5;
+  if (!strcmp(printer_state, "printing")) return -5;
   const JsonVariantConst present = state["print_task_config"]["filament_exist"][channel];
   if (!present.is<bool>() && !(present.is<int>() &&
       (present.as<int>() == 0 || present.as<int>() == 1))) return U1_ASSIGN_SENSOR_UNKNOWN;

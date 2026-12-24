@@ -41,7 +41,7 @@ static const char U1_JS[] PROGMEM = R"JS(
     if (!selected) target.append(document.createTextNode(t.pick));
     if (head !== null) target.append(document.createTextNode(' → ' + t.channel + ' ' + (head + 1)));
     by('assign').disabled = !selected || head === null || !status.configured || !status.valid ||
-      status.state !== 'standby' || sending || status.assignment === 1;
+      status.state === 'printing' || sending || status.assignment === 1;
   }
   function makeHead(channel) {
     const index = channel.channel;
@@ -70,7 +70,7 @@ static const char U1_JS[] PROGMEM = R"JS(
   }
   let drawn = '';
   function drawStatus() {
-    const known = status.configured && status.valid, idle = known && status.state === 'standby';
+    const known = status.configured && status.valid, idle = known && status.state !== 'printing';
     const badge = by('status');
     badge.className = 'badge' + (idle ? ' ready' : known ? ' locked' : '');
     badge.textContent = status.configured === false ? t.off : !known ? t.offline :

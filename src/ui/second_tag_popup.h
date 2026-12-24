@@ -76,6 +76,8 @@ SecondTagReport secondTagReport();
 void secondTagWebStart(int spool_id);
 void secondTagWebStartQidi(int spool_id, const char* uid);
 void secondTagWebCancel();
+void secondTagQidiOverwriteConfirmed();
+void secondTagQidiOverwriteCancelled();
 
 // linkAdditionalTag() says how the link ended.
 void secondTagLinked(bool ok);

@@ -215,4 +215,24 @@ void tagOptsRoutes(WebServer& srv) {
            (int)g_tiger_write_weight, tagFormatLabel(g_tagwrite_fmt));
     srv.send(200, "application/json", "{\"ok\":true}");
   });
+
+  srv.on("/api/tagwrite-format", HTTP_GET, [&srv]() {
+    if (!webRequire(srv, GATE_MAINT, T(STR_TW_OPT_FMT))) return;
+    const uint8_t format = prefsGetUChar("tagui_fmt", g_tagwrite_fmt);
+    srv.send(200, "application/json", "{\"format\":" + String((int)format) + "}");
+  });
+  srv.on("/api/tagwrite-format", HTTP_POST, [&srv]() {
+    if (!webRequire(srv, GATE_MAINT, T(STR_TW_OPT_FMT))) return;
+    const String body = srv.arg("plain");
+    const int format = body.toInt();
+    if (format != TAG_FMT_ACE && format != TAG_FMT_OPENSPOOL &&
+        format != TAG_FMT_FILAMAN && format != TAG_FMT_CREALITY &&
+        format != TAG_FMT_TIGERTAG && format != TAG_FMT_QIDI) {
+      srv.send(400, "application/json", "{\"error\":\"invalid format\"}");
+      return;
+    }
+    const bool saved = prefsPutUChar("tagui_fmt", (uint8_t)format);
+    srv.send(saved ? 200 : 500, "application/json",
+             saved ? "{\"ok\":true}" : "{\"error\":\"save failed\"}");
+  });
 }

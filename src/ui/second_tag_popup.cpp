@@ -19,6 +19,7 @@
 #include "services/tag_uid.h"
 #include "ui/second_tag_rules.h"
 #include "ui/info_popup.h"
+#include "ui/confirm_popup.h"
 #include "ui/tag_busy_popup.h"
 #include "ui/spool_flow.h"
 #include "ui_common.h"
@@ -45,6 +46,8 @@ static bool s_close_pending = false;
 static bool s_qidi = false;
 static QidiWriteSelection s_qidi_selection{};
 static uint32_t s_qidi_job = 0;
+static char s_qidi_overwrite_uid[CARD_UIDS_MAX] = "";
+static bool s_qidi_overwrite_confirmed = false;
 
 // The tag that was just linked, normalised, and the one that turned up after
 // it. Comparing normalised is what makes putting the same tag back a non
@@ -128,6 +131,12 @@ void secondTagWebStartQidi(int spool_id, const char* uid) {
   s_web_start_id = spool_id;
 }
 void secondTagWebCancel() { s_web_cancel = true; }
+void secondTagQidiOverwriteConfirmed() { s_qidi_overwrite_confirmed = true; }
+void secondTagQidiOverwriteCancelled() {
+  s_qidi_overwrite_confirmed = false;
+  s_close_pending = true;
+  setState(T2_CANCELLED);
+}
 
 static void closeSecondTagPopup() {
   if (scr_tag2) { lv_obj_del(scr_tag2); scr_tag2 = nullptr; }
@@ -227,6 +236,8 @@ static void openSecondTagPopup(int spool_id, const char* first_uid) {
   s_other_uid[0] = '\0';
   s_grace_since_ms = 0;
   s_restarts = 0;
+  s_qidi_overwrite_uid[0] = '\0';
+  s_qidi_overwrite_confirmed = false;
   tagUidNormalize(first_uid, s_first_uid, sizeof(s_first_uid));
   // g_tag still holds the tag that was just linked.
   s_first_bambu   = tagIsBambu(g_tag.tray_uuid);
@@ -353,16 +364,11 @@ static void openSecondTagPopup(int spool_id, const char* first_uid) {
 
 bool canOfferSecondQidiTag(const char* uid) {
   QidiWriteSelection selection{};
-  return tagQidiSelectionForUid(uid, selection) && selection.record.vendor == QIDI_VENDOR_ID;
+  return tagQidiSelectionForUid(uid, selection);
 }
 
 void showSecondQidiTagPopup(int spool_id, const char* first_uid, const QidiWriteSelection& selection) {
   if (isSecondTagPopupOpen()) return;
-  if (selection.record.vendor != QIDI_VENDOR_ID) {
-    setState(T2_FAILED);
-    showInfoPopup(STR_TAG2_FAILED, STR_QIDI_SELECT_PROFILE, INFO_WARN);
-    return;
-  }
   if (!tagQidiLinkSupported()) {
     showInfoPopup(STR_TAG2_FAILED, STR_QIDI_LINK_UNSUPPORTED, INFO_WARN);
     return;
@@ -394,6 +400,20 @@ static void tickSecondQidiTag(const char* normalized) {
     return;
   }
   if (!ready) return;
+
+  if (s_qidi_overwrite_uid[0] && strcmp(s_qidi_overwrite_uid, g_tag.uid_str)) {
+    s_qidi_overwrite_uid[0] = '\0';
+    s_qidi_overwrite_confirmed = false;
+  }
+  if (tagQidiKnown(g_tag.uid_str) && !s_qidi_overwrite_confirmed) {
+    if (!s_qidi_overwrite_uid[0]) {
+      snprintf(s_qidi_overwrite_uid, sizeof(s_qidi_overwrite_uid), "%s", g_tag.uid_str);
+      showConfirmPopup(T(STR_QIDI_OVERWRITE_WARN), CONFIRM_QIDI_SECOND_TAG_OVERWRITE);
+    }
+    return;
+  }
+  s_qidi_overwrite_uid[0] = '\0';
+  s_qidi_overwrite_confirmed = false;
 
   char target[sizeof(g_tag.uid_str)];
   snprintf(target, sizeof(target), "%s", g_tag.uid_str);

@@ -121,6 +121,13 @@ static void parser() {
   assert(strcmp(parsed.entries[3].name, "#b87f2B") == 0);
   assert(parsed.entries[4].id == 0 && strcmp(parsed.entries[4].name, "Generic") == 0);
 
+  const std::string blankWithOmittedFields =
+      "[fila1]\nfilament=PLA\ntype=PLA\nmin_temp=190\nmax_temp=240\nbox_min_temp=0\nbox_max_temp=0\n"
+      "[fila2]\nfilament=\nmin_temp=\nbox_min_temp=\nbox_max_temp=\ntype=\n"
+      "[colordict]\n1=#FFFFFF\n[vendor_list]\n1=QIDI\n";
+  assert(qidiCatalogParse(blankWithOmittedFields.data(), blankWithOmittedFields.size(), parsed));
+  assert(parsed.counts[0] == 1);
+
   const char* invalid[] = {
       "", "[printer]\nfoo=a", "[fila256]\nfilament=PLA\ntype=PLA\n",
       "[fila1]\nfilament=PLA\n[colordict]\n1=#234234\n[vendor_list]\n0=Generic",

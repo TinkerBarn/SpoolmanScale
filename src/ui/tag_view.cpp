@@ -311,7 +311,10 @@ static void buildIdentity(lv_obj_t* box, const Shown& s) {
     }
   }
 
-  cell(box, TV_MAT_X, TV_IDENT_CAP_Y, TV_MAT_W, T(STR_LBL_MATERIAL), i.material, UI_FONT_TITLE);
+  const bool qidi = !strcmp(i.fmt, "QIDI");
+  cell(box, TV_MAT_X, TV_IDENT_CAP_Y, TV_MAT_W,
+       T(qidi ? STR_W_TAG_MATERIAL_TYPE : STR_LBL_MATERIAL),
+       i.material, UI_FONT_TITLE);
   cell(box, TV_CB, TV_IDENT_CAP_Y, TV_CW, T(STR_LBL_VENDOR), i.brand);
 }
 
@@ -379,6 +382,8 @@ static void placeCommon(Grid& g, const TagInfo& i) {
   // What Bambu calls the colour, from the catalog, and the number it is sold
   // under - the two things a person compares against the box.
   place(g, T(STR_LBL_L_COLOR), i.color_name);
+  if (strcmp(i.fmt, "QIDI")) place(g, T(STR_W_TAG_MATERIAL_TYPE), i.material_type);
+  place(g, T(STR_W_TAG_MATERIAL_ART), i.material_art);
   // The colour as its value, beside the swatch: what a maker's colour table
   // and a support question compare against, on tags that name no colour.
   buf[0] = '\0';
@@ -386,6 +391,7 @@ static void placeCommon(Grid& g, const TagInfo& i) {
   place(g, T(STR_W_TAG_COLOR_HEX), buf);
   place(g, T(STR_LBL_ARTICLE_NO_SHORT), i.article);
   rangeText(buf, sizeof(buf), i.et_lo, i.et_hi);       place(g, T(STR_W_TAG_NOZZLE), buf);
+  rangeText(buf, sizeof(buf), i.box_lo, i.box_hi);     place(g, T(STR_W_TAG_BOX_RANGE), buf);
   rangeText(buf, sizeof(buf), i.preheat_c, 0);         place(g, T(STR_TV_PREHEAT), buf);
   buf[0] = '\0';
   if (i.dry_c) snprintf(buf, sizeof(buf), "%u °C, %u h", (unsigned)i.dry_c, (unsigned)i.dry_h);
@@ -410,7 +416,9 @@ static void placeTagWords(Grid& g, const TagInfo& i) {
   char buf[24];
   // Bambu's product code by its name; Creality's filament number and an
   // OpenPrintTag's instance id are a code of their own.
-  place(g, T(strcmp(i.fmt, "Bambu") == 0 ? STR_W_TAG_CODE : STR_TV_CODE), i.code);
+  const StringID codeLabel = !strcmp(i.fmt, "Bambu") ? STR_W_TAG_CODE
+                           : !strcmp(i.fmt, "QIDI") ? STR_QIDI_MATERIAL_ID : STR_TV_CODE;
+  place(g, T(codeLabel), i.code);
   buf[0] = '\0';
   if (i.has_color2) snprintf(buf, sizeof(buf), "#%02X%02X%02X", i.r2, i.g2, i.b2);
   place(g, T(STR_W_TAG_COLOR2), buf);

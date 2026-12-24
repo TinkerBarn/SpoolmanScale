@@ -185,10 +185,13 @@ static String backendFrameOrigin() {
 // (an IPv6 literal) embeds this way too. Without any backend address there
 // is no backend page to embed in, so the DENY stands as before.
 static String frameAncestors() {
+  // The explicit any-origin opt-in removes both framing restrictions. Omitting
+  // CSP is needed for local file:// dashboards, whose opaque origin cannot be
+  // named by a frame-ancestors source expression.
+  if (g_embed_any) return "*";
   if (!backendIsFilaMan() && !backendIsBamBuddy()) return "";
   const char *base = backendBaseUrl();
   if (!base || !base[0]) return "";
-  if (g_embed_any) return "*";
   return backendFrameOrigin();
 }
 
@@ -286,14 +289,15 @@ static void registerRoutes() {
       // No page of the scale inside somebody else's frame: a site on the
       // same network could otherwise lay its own buttons over Flash, Erase or
       // Restart and have a visitor click them.
-      ota_server.sendHeader("X-Frame-Options", "DENY");
+      const bool unrestricted_embed = g_embed_any;
+      if (!unrestricted_embed) ota_server.sendHeader("X-Frame-Options", "DENY");
       // The one exception is a FilaMan or BamBuddy backend set on the scale,
       // so its sidebar link or plugin page can show it. A browser that
       // knows frame-ancestors follows it and skips the DENY above; an older
       // one keeps refusing every frame. "Embed from any address" widens it
       // to every origin, see frameAncestors().
       const String frame_origin = frameAncestors();
-      if (frame_origin.length()) {
+      if (!unrestricted_embed && frame_origin.length()) {
         ota_server.sendHeader("Content-Security-Policy", "frame-ancestors " + frame_origin);
       }
       ota_server.send(200, "text/html", html);

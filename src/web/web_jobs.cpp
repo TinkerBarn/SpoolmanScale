@@ -1,6 +1,7 @@
 #include "web_jobs.h"
 
 #include <ArduinoJson.h>
+#include <atomic>
 #include <string.h>
 
 #include "app/app_state.h"
@@ -9,6 +10,8 @@
 #include "services/backend_job.h"
 #include "bambu/bambu_catalog.h"
 #include "services/github_release.h"
+#include "services/qidi_printer.h"
+#include "services/qidi_printer_url.h"
 #include "services/server_refusal.h"
 #include "services/worker_heap.h"
 #include "web/web_net_probe.h"
@@ -42,9 +45,9 @@ struct SpiRamAllocator : ArduinoJson::Allocator {
   }
 };
 
-static volatile WebJobState s_state = WJS_IDLE;
+static std::atomic<WebJobState> s_state{WJS_IDLE};
 static WebJobResult         s_res;
-static char                 s_arg[160] = "";   // a release tag, or the backend address for the probe
+static char                 s_arg[QIDI_PRINTER_URL_BYTES] = "";
 static bool                 s_flag    = false;
 static unsigned long        s_done_ms = 0;
 
@@ -160,6 +163,7 @@ static void webJobTask(void* arg) {
     case WJ_GH_CHECK:  runGhCheck();  break;
     case WJ_GH_NOTES:  runGhNotes();  break;
     case WJ_BAMBU_CATALOG: runBambuCatalog(); break;
+    case WJ_QIDI_CATALOG: s_res.ok = qidiPrinterFetch(s_arg); break;
     case WJ_NET_PROBE: netProbeRun(s_arg, s_res.body); s_res.ok = true; break;
     default: break;
   }
@@ -167,9 +171,7 @@ static void webJobTask(void* arg) {
                 (int)s_res.kind, (int)s_res.ok, s_res.code,
                 (unsigned)uxTaskGetStackHighWaterMark(NULL));
   s_done_ms = millis() ? millis() : 1;
-  // Everything above is written before the state says so: the handler on
-  // the other core reads the state first and the result after.
-  __sync_synchronize();
+  // Publish the result, including any PSRAM buffer, to the loop on core 1.
   s_state = WJS_DONE;
   vTaskDelete(NULL);
 }
@@ -177,11 +179,10 @@ static void webJobTask(void* arg) {
 // A page polls while it waits, so a refused start repeats on every request.
 static LogGate s_refusal_gate{};
 
-// The floor follows the server a job talks to: GitHub for the release and
-// catalogue jobs, the backend for the rest (the net probe is handed the
-// backend's address too, see web_net_probe.cpp).
-static uint32_t webJobFloor(WebJobKind kind) {
+// The printer can use HTTP even when the inventory uses HTTPS or vice versa.
+static uint32_t webJobFloor(WebJobKind kind, const char* arg) {
   switch (kind) {
+    case WJ_QIDI_CATALOG: return backendJobMinHeap(arg);
     case WJ_GH_CHECK:
     case WJ_GH_NOTES:
     case WJ_BAMBU_CATALOG: return workerFloorTls();
@@ -196,7 +197,7 @@ bool webJobStart(WebJobKind kind, const char* arg, bool flag) {
   // Checked here rather than inside the task: the stack comes out of the
   // heap the moment the task is created, so testing afterwards would be
   // testing the wrong number.
-  if (!workerHeapReady("[webjob]", webJobFloor(kind), WEB_JOB_STACK_BYTES, &s_refusal_gate)) {
+  if (!workerHeapReady("[webjob]", webJobFloor(kind, arg), WEB_JOB_STACK_BYTES, &s_refusal_gate)) {
     return false;
   }
   s_res.kind   = kind;
@@ -217,6 +218,7 @@ bool webJobStart(WebJobKind kind, const char* arg, bool flag) {
   BaseType_t ok = xTaskCreatePinnedToCore(webJobTask, "webjob", WEB_JOB_STACK_BYTES,
                                           nullptr, WEB_JOB_PRIORITY, nullptr, WEB_JOB_CORE);
   if (ok != pdPASS) {
+    s_res.kind = WJ_NONE;
     s_state = WJS_IDLE;
     Serial.println("[webjob] task creation failed");
     return false;
@@ -236,12 +238,16 @@ const WebJobResult& webJobResult() { return s_res; }
 
 void webJobTake() {
   if (s_state != WJS_DONE) return;
+  // Another page may claim the slot before the next tick. Always hand the
+  // transfer back to the loop here, including when the browser went away.
+  if (s_res.kind == WJ_QIDI_CATALOG) qidiPrinterFinish(s_flag);
   s_res.body = "";
   s_res.kind = WJ_NONE;
   s_state = WJS_IDLE;
 }
 
 void webJobsTick() {
+  if (s_state == WJS_DONE && s_res.kind == WJ_QIDI_CATALOG) webJobTake();
   if (s_state == WJS_DONE && millis() - s_done_ms > WEB_JOB_KEEP_MS) {
     Serial.printf("[webjob] result of kind %d dropped, nobody asked\n", (int)s_res.kind);
     webJobTake();

@@ -696,6 +696,9 @@ void querySpoolmanById(int spool_id) {
   }
 
   captureBindings(spool);
+  if (backendMode() == BACKEND_SPOOLMAN && backendHasNativeTags() &&
+      !syncSpoolmanUidMirrors(sm_id))
+    logSDf("Spool lookup ID=%d: UID mirror repair incomplete", sm_id);
 
   // Material and vendor only for an NTAG, a Bambu tag carries its own. The
   // colour for both, through applyServerColor().

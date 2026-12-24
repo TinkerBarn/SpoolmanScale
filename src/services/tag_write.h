@@ -268,6 +268,8 @@ struct TagInfo {
   char     sku[17];
   char     brand[17];
   char     material[24];
+  char     material_type[32]; // QIDI CFG material type
+  char     material_art[48];  // QIDI CFG filament name when it differs from type
   bool     has_color;
   uint8_t  r, g, b;
   uint16_t et_lo, et_hi, bed_lo, bed_hi;
@@ -281,6 +283,7 @@ struct TagInfo {
   char     color_name[48];
   char     article[8];
   uint16_t dry_c, dry_h;
+  uint16_t box_lo, box_hi; // QIDI filament box temperature range
   bool     has_color2;
   uint8_t  r2, g2, b2;
   // TigerTag only so far: a third colour of a tricolour spool, and the tag's

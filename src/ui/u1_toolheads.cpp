@@ -153,7 +153,7 @@ bool uiU1Toolheads(lv_obj_t* parent, const AmsSlotState& state, lv_event_cb_t cl
   const int width = (lv_obj_get_width(parent) - 2*kInsetPx - kGapPx)/kColumns;
   const int room = (lv_obj_get_height(parent) - 2*kInsetPx - kGapPx)/2;
   const int height = room < kCardMaxHeightPx ? room : kCardMaxHeightPx;
-  const bool standby = !strcmp(state.state, "standby");
+  const bool can_assign = strcmp(state.state, "printing") != 0;
   for (int i = 0; i < kHeads; ++i) {
     const auto& tray = state.unit[0].tray[i];
     lv_obj_t* card = lv_btn_create(parent);
@@ -164,7 +164,7 @@ bool uiU1Toolheads(lv_obj_t* parent, const AmsSlotState& state, lv_event_cb_t cl
     // The existing picker encodes (unit << 8) | tray; the U1's only unit is zero.
     lv_obj_set_user_data(card, reinterpret_cast<void*>(static_cast<intptr_t>(tray.tray_id)));
     lv_obj_add_event_cb(card, drawCard, LV_EVENT_DRAW_MAIN_END, const_cast<AmsSlotState*>(&state));
-    if (picking && standby) lv_obj_add_flag(card, LV_OBJ_FLAG_USER_1);
+    if (picking && can_assign) lv_obj_add_flag(card, LV_OBJ_FLAG_USER_1);
     if (picking || tray.exists) lv_obj_add_event_cb(card, clicked, LV_EVENT_CLICKED, nullptr);
     else lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
   }

@@ -26,6 +26,7 @@
 #include "services/backend_api.h"
 #include "services/material_family.h"
 #include "services/qidi_mifare.h"
+#include "services/qidi_catalog.h"
 #include "services/spool_color.h"
 #include "services/tag_field.h"
 #include "services/tag_uid.h"
@@ -118,6 +119,15 @@ void tagInfoJson(const TagInfo *ti, char *out, size_t out_len) {
     jesc(ti->material, e, sizeof(e));
     n = appendf(out, out_len, n, ",\"material\":\"%s\"", e);
   }
+  if (ti->material_type[0]) {
+    jesc(ti->material_type, e, sizeof(e));
+    n = appendf(out, out_len, n, ",\"type\":\"%s\"", e);
+  }
+  if (ti->material_art[0]) {
+    char art[96];
+    jesc(ti->material_art, art, sizeof(art));
+    n = appendf(out, out_len, n, ",\"material_art\":\"%s\"", art);
+  }
   if (ti->spool_id > 0) n = appendf(out, out_len, n, ",\"spool_id\":%d", ti->spool_id);
   if (ti->proto[0]) {
     jesc(ti->proto, e, sizeof(e));
@@ -149,6 +159,8 @@ void tagInfoJson(const TagInfo *ti, char *out, size_t out_len) {
                                    ti->r, ti->g, ti->b);
   if (ti->et_hi)       n = appendf(out, out_len, n, ",\"nozzle\":\"%u-%u\"",
                                    (unsigned)ti->et_lo, (unsigned)ti->et_hi);
+  if (ti->box_hi)      n = appendf(out, out_len, n, ",\"box\":\"%u-%u\"",
+                                   (unsigned)ti->box_lo, (unsigned)ti->box_hi);
   if (ti->bed_hi)      n = appendf(out, out_len, n, ",\"bed\":\"%u-%u\"",
                                    (unsigned)ti->bed_lo, (unsigned)ti->bed_hi);
   if (ti->weight_g)    n = appendf(out, out_len, n, ",\"weight\":%u", (unsigned)ti->weight_g);
@@ -549,7 +561,32 @@ static void infoFromMifare(TagInfo *ti) {
     copyPrintable(ti->serial, sizeof(ti->serial), g_tag.serial);
     copyPrintable(ti->batch, sizeof(ti->batch), g_tag.batch);
   }
-  if (qidi) copyPrintable(ti->code, sizeof(ti->code), g_tag.material_id);
+  if (qidi) {
+    QidiWriteSelection selection{};
+    QidiCatalogEntry material{}, color{}, vendor{};
+    if (qidiMifareSnapshot(g_tag.uid_str, selection) &&
+        qidiCatalogLookup(selection.model, QidiCatalogKind::Material, selection.record.material, material) &&
+        qidiCatalogLookup(selection.model, QidiCatalogKind::Color, selection.record.color, color) &&
+        qidiCatalogLookup(selection.model, QidiCatalogKind::Vendor, selection.record.vendor, vendor)) {
+      copyPrintable(ti->material_type, sizeof(ti->material_type), material.type);
+      copyPrintable(ti->material, sizeof(ti->material), material.name);
+      if (strcmp(material.name, material.type))
+        copyPrintable(ti->material_art, sizeof(ti->material_art), material.name);
+      copyPrintable(ti->brand, sizeof(ti->brand), vendor.name);
+      ti->et_lo = material.minTempC;
+      ti->et_hi = material.maxTempC;
+      ti->box_lo = material.boxMinTempC;
+      ti->box_hi = material.boxMaxTempC;
+      SpoolColor parsed{};
+      if (spoolColorParse(color.name, &parsed) && parsed.valid) {
+        ti->has_color = true;
+        ti->r = (uint8_t)(parsed.rgb >> 16);
+        ti->g = (uint8_t)(parsed.rgb >> 8);
+        ti->b = (uint8_t)parsed.rgb;
+      }
+    }
+    snprintf(ti->code, sizeof(ti->code), "%u", (unsigned)selection.record.material);
+  }
   if (creality || qidi) return;
   // Bambu and Snapmaker both carry these on the tag.
   infoSpoolExtras(ti);
@@ -717,8 +754,9 @@ void tagw::refreshCache(bool force) {
         }
         snprintf(cached_raw, sizeof(cached_raw),
           "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\","
-          "\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64,"
-          "\"qidi_probe\":{\"sector\":1,\"block\":4,\"authenticated\":%s,"
+          "\"type\":\"Unregistered; access not verified\",\"read_only\":null,"
+          "\"sectors\":16,\"blocks\":64,"
+          "\"qidi_probe\":{\"sector\":1,\"block\":4,\"keys_tried\":[\"D3F7D3F7D3F7\",\"FFFFFFFFFFFF\"],\"key_type\":\"A\",\"authenticated\":%s,"
           "\"block_read\":%s,\"auth_refused\":%s,\"auth_status\":%u,\"block_hex\":\"%s\"},"
           "\"factory_key_sector1_data_blocks_hex\":\"%s\"}",
           g_tag.uid_str, probe.authenticated ? "true" : "false", probe.blockRead ? "true" : "false",
@@ -731,11 +769,11 @@ void tagw::refreshCache(bool force) {
             snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", (&held[0][0])[i]);
           snprintf(cached_raw, sizeof(cached_raw),
             "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\","
-            "\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64,"
+            "\"type\":\"Unregistered; access not verified\",\"read_only\":null,\"sectors\":16,\"blocks\":64,"
             "\"sector\":1,\"data_blocks\":\"%s\"}", g_tag.uid_str, hex);
         } else {
           snprintf(cached_raw, sizeof(cached_raw),
-            "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\",\"type\":\"Read-only / Unregistered\",\"sectors\":16,\"blocks\":64}",
+            "{\"format\":\"MIFARE Classic\",\"uid\":\"%s\",\"type\":\"Unregistered; access not verified\",\"read_only\":null,\"sectors\":16,\"blocks\":64}",
             g_tag.uid_str);
         }
       }

@@ -324,11 +324,10 @@ const SettingDesc SETTINGS[] = {
 
   // ---- FilaMan and BamBuddy ----------------------------------------------
 
-  // Who may show the web interface in a frame (issue #78). Last, because it
-  // is about the backend's page rather than about a spool. Both backends
-  // that embed the scale, so web_server.cpp reads it only in those modes.
-  // The help text carries the warning; see g_embed_any for the trade.
-  { "embed_any", SET_BOOL, SC_FILAMAN | SC_BAMBUDDY, &g_embed_any,
+  // Who may show the web interface in a frame. This is backend independent:
+  // dashboards can embed the scale even when it talks to Spoolman.
+  // The help text carries the security warning.
+  { "embed_any", SET_BOOL, SC_ALL, &g_embed_any,
     STR_EMBED_ANY, STR_EMBED_ANY_SUB, STR_EMBED_ANY_INFO, LV_SYMBOL_EYE_OPEN,
     0, 0, nullptr,
     nullptr, nullptr, nullptr, OPEN_NONE, nullptr, false, true },

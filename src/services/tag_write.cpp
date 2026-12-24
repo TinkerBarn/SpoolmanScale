@@ -686,7 +686,6 @@ TagWriteResult qidiMifareResult(MifareWriteResult result) {
 TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& outcome) {
   const auto& selection = request.selection;
   if (selection.revision != qidiCatalogRevision(selection.model) ||
-      selection.record.vendor != QIDI_VENDOR_ID ||
       !qidiProfileValid(selection.model, selection.record)) {
     logSD("QIDI write: catalog changed or the selected profile is invalid");
     return TW_ERR_WRITE;
@@ -696,17 +695,19 @@ TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& out
     logSD("QIDI write: this backend cannot safely keep multiple spool tags");
     return TW_ERR_BACKEND;
   }
-  JsonDocument spool;
-  const int fetched = backendGetSpoolJson(backendBaseUrl(), request.spool_id, spool);
-  const int holder = fetched == 200 ? tagLinkCheckOwner(request.spool_id, request.uid) : fetched;
-  if (holder != 200 || spool.isNull()) {
-    outcome.link_http = holder;
-    logSDf("QIDI write: could not verify spool %d and tag %s (HTTP %d)",
-           request.spool_id, request.uid, holder);
-    return TW_ERR_BACKEND;
+  if (request.link) {
+    JsonDocument spool;
+    const int fetched = backendGetSpoolJson(backendBaseUrl(), request.spool_id, spool);
+    const int owner = fetched == 200 ? tagLinkCheckOwner(request.spool_id, request.uid) : fetched;
+    if (owner != 200 || spool.isNull()) {
+      outcome.link_http = owner;
+      logSDf("QIDI write: could not verify spool %d and tag %s (HTTP %d)",
+             request.spool_id, request.uid, owner);
+      return TW_ERR_BACKEND;
+    }
   }
   if (selection.revision != qidiCatalogRevision(selection.model)) {
-    logSD("QIDI write: catalog changed during spool lookup");
+    logSD("QIDI write: catalog changed before writing");
     return TW_ERR_WRITE;
   }
   const MifareWriteJob job = qidiMifareJob(selection.record, request.protected_key);
@@ -716,19 +717,23 @@ TagWriteResult runQidiWrite(const PendingQidiWrite& request, TagWriteReport& out
   const auto resultCode = qidiMifareResult(wrote);
   if (resultCode != TW_OK) return resultCode;
   tagPendingDone(uid, sizeof(uid));
-  snprintf(outcome.name, sizeof(outcome.name), "%s", spool["filament"]["name"] | "");
+  qidiMifareForget(request.uid);
+  snprintf(outcome.name, sizeof(outcome.name), "QIDI");
   if (request.link) qidiLinkWrittenTag(request, outcome);
   return TW_OK;
 }
 
 TagWriteResult runQidiErase(const PendingQidiWrite& request) {
-  if (request.selection.record.vendor != QIDI_VENDOR_ID) return TW_ERR_WRITE;
+  if (!qidiProfileValid(request.selection.model, request.selection.record)) return TW_ERR_WRITE;
   const MifareWriteJob job = qidiMifareJob(request.selection.record, request.protected_key);
   uint8_t uid[4];
   const auto erased = mifareErase(job, uid, request.bytes, nullptr);
   tagCacheMarkDirty();
   const auto code = qidiMifareResult(erased);
-  if (code == TW_OK) tagPendingDone(uid, sizeof(uid));
+  if (code == TW_OK) {
+    tagPendingDone(uid, sizeof(uid));
+    qidiMifareMarkBlank(request.uid, request.protected_key);
+  }
   return code;
 }
 
@@ -787,21 +792,26 @@ bool tagQidiKnown(const char* uid) {
 
 bool tagQidiWritable(const char* uid) {
   uint8_t bytes[4];
+  bool protectedKey = false;
   return uid && !strcmp(tagCachedUid(), uid) && tagCachedKindCode() == TAG_KIND_MIFARE &&
          qidiMifareUidBytes(uid, bytes) &&
-         (mifareFactoryBlank(bytes) || tagQidiKnown(uid));
+         (mifareFactoryBlank(bytes) || tagQidiKnown(uid) ||
+          qidiMifareBlankSnapshot(uid, protectedKey));
 }
 
 bool tagWriteRequestQidi(int spool_id, const QidiWriteSelection& selection,
                          const char* uid, bool link, uint32_t* token) {
   PendingQidiWrite request = {};
-  if (spool_id <= 0 || !qidiMifareUidBytes(uid, request.bytes)) return false;
+  if (spool_id < 0 || (!spool_id && link) || !qidiMifareUidBytes(uid, request.bytes)) return false;
   request.selection = selection;
   request.spool_id = spool_id;
   request.link = link;
   QidiWriteSelection existing;
-  request.overwrite = tagQidiSelectionForUid(uid, existing);
-  request.protected_key = request.overwrite && qidiMifareUsesProtectedKey(uid);
+  bool blankProtectedKey = false;
+  const bool blank = qidiMifareBlankSnapshot(uid, blankProtectedKey);
+  request.overwrite = tagQidiSelectionForUid(uid, existing) || blank;
+  request.protected_key = request.overwrite && (blank ? blankProtectedKey
+                                                       : qidiMifareUsesProtectedKey(uid));
   snprintf(request.uid, sizeof(request.uid), "%s", uid);
   return queueQidiJob(request, token);
 }

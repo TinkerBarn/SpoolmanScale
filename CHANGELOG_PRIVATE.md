@@ -1,11 +1,34 @@
 # Private firmware changelog
 
+## v0.9.9-private.1
+
+- Show QIDI filament name, material type, nozzle temperature range, and box temperature range from the imported QIDI catalog when inspecting a QIDI tag. Label its material ID as QIDI data, not a Bambu code.
+- Add backend-independent dashboard embedding control. When enabled, SpoolmanScale pages can be framed by any origin, including local dashboard files where the browser allows it. The option is off by default and retains the existing FilaMan and BamBuddy embedding behavior when off.
+- Update private firmware version to `v0.9.9-private.1`.
+
 ## Unreleased
+
+## v0.9.8-private.1
+
+- Add an optional QIDI printer address to the QIDI catalog card. After a successful connection and CFG validation, the web interface offers to download and save the printer catalog locally; file upload remains available.
+
+## v0.9.6-private - 2026-12-20
+
+- Synchronize Spoolman `card_uids` and `rfid_tag` extra fields with linked tag UIDs when those fields exist. Native tag link and unlink refresh the authoritative relation before repairing the mirrors.
+- Delay the removal location prompt until the second-tag prompt succeeds, is cancelled, or expires.
+- Retain the local BSSID, Snapmaker U1 and QIDI MIFARE support. This private build is not published.
+
+## v0.9.5-private - 2026-12-20
+
+- QIDI MIFARE Classic tag support is available from this version, including tag reading, writing and erasing from the web interface.
+- Select QIDI material, color and manufacturer data directly, with optional spool linking.
+
+## Earlier private changes
 
 - Add QIDI Plus 4 tag reading, blank tag writing and readback verification.
 - Add the embedded Plus 4 catalog, web catalog updates, and QIDI profile selection.
 - Reuse the Spoolman UID workflow for two tags on a spool without changing its filament metadata.
-- Device acceptance remains pending. See the [QIDI hardware test plan](docs/qidi/hardware-validation.md).
+- The [QIDI hardware test plan](docs/qidi/hardware-validation.md) documents additional device checks.
 
 ## v0.9.4-private.1 - 2026-12-18
 

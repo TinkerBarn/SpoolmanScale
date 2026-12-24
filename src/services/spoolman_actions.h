@@ -53,6 +53,9 @@ bool patchSpoolTagTakeNativeMissing();
 // connection then: a link that failed says so instead of a bare "not added",
 // and an unlink that never arrived is not reported as done.
 bool tagBindingFailedOnNetwork();
+// Repairs the optional UID mirror fields after a Spoolman lookup captured the
+// current native relation. Loop task only.
+bool syncSpoolmanUidMirrors(int spool_id);
 
 // `bambu_chip_uid`: `uuid` is the UID of a Bambu chip rather than its tray
 // uuid, for a further chip linked before its tray uuid was read. Spoolman's

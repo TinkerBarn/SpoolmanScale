@@ -30,6 +30,8 @@ bool probeAuthenticated = false;
 bool probeAttempted = false;
 bool probeRefused = false;
 uint8_t probeAuthStatus = NFC_AUTH_STATUS_NONE;
+char blankUid[UID_STRING_LENGTH + 1];
+bool blankProtectedKey = false;
 char lastAuthFailureUid[UID_STRING_LENGTH + 1];
 uint8_t lastAuthFailureStatus = NFC_AUTH_STATUS_NONE;
 bool lastAuthFailureRefused = false;
@@ -41,6 +43,20 @@ bool shouldLogAuthFailure(const char* uid, bool refused, uint8_t status) {
   lastAuthFailureRefused = refused;
   lastAuthFailureStatus = status;
   return true;
+}
+
+void clearTagData(const uint8_t uid[4], const char* uidStr) {
+  memset(&g_tag, 0, sizeof(g_tag));
+  memcpy(g_tag.uid, uid, 4);
+  snprintf(g_tag.uid_str, sizeof(g_tag.uid_str), "%s", uidStr);
+  snprintf(g_tag.tray_uuid, sizeof(g_tag.tray_uuid), "%s", uidStr);
+  g_tag_ready = false;
+}
+
+void forgetObservationLocked(const char* uid) {
+  if (!uid || !*uid) return;
+  if (!strcmp(observedUid, uid)) observedUid[0] = '\0';
+  if (!strcmp(blankUid, uid)) blankUid[0] = '\0';
 }
 
 void rememberProbe(const char* uid, const uint8_t* block, bool authenticated,
@@ -75,25 +91,38 @@ bool ownRecord(const uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES])
          (status == QidiRecordStatus::Decoded && qidiProfileValid(MODEL, record));
 }
 
-bool readForumBlock(const uint8_t uid[4], const char* uid_str, uint8_t (&block)[MIFARE_BLOCK_BYTES]) {
-  const bool opened = nfcAuthMifareSector(QIDI_RECORD_SECTOR, NFC_DATA_KEY, uid, NFC_KEY_A);
-  const bool read = opened && nfcReadMifareBlock(BLOCK, block);
-  const uint8_t authStatus = nfcLastAuthStatus();
-  const bool refused = !opened && nfcLastSectorRefusedByCard();
-  rememberProbe(uid_str, read ? block : nullptr, opened, refused, authStatus);
-  bool silent = false;
-  mifareWakeCard(uid, uid_str, &silent);
-  if (!opened) {
-    if (shouldLogAuthFailure(uid_str, refused, authStatus))
-      logSDf("QIDI: %s data-key auth failed (%s, status=0x%02X)", uid_str,
-             refused ? "refused" : "no answer", authStatus);
-  } else if (!read) {
-    logSDf("QIDI: %s authenticated but block 4 was unreadable", uid_str);
+bool readForumBlock(const uint8_t uid[4], const char* uid_str,
+                    uint8_t (&block)[MIFARE_BLOCK_BYTES], bool& protectedKey) {
+  const uint8_t* keys[] = {NFC_DATA_KEY, FACTORY_KEY};
+  const char* keyNames[] = {"QIDI", "factory"};
+  uint8_t authStatus = NFC_AUTH_STATUS_NONE;
+  bool refused = false;
+  for (size_t attempt = 0; attempt < 2; ++attempt) {
+    if (attempt > 0) {
+      bool silent = false;
+      if (!mifareWakeCard(uid, uid_str, &silent) || silent) break;
+    }
+    const bool opened = nfcAuthMifareBlock(BLOCK, keys[attempt], uid, NFC_KEY_A);
+    authStatus = nfcLastAuthStatus();
+    refused = !opened && nfcLastSectorRefusedByCard();
+    if (!opened) continue;
+
+    const bool read = nfcReadMifareBlock(BLOCK, block);
+    protectedKey = attempt == 0;
+    rememberProbe(uid_str, read ? block : nullptr, true, false, NFC_AUTH_STATUS_NONE);
+    bool silent = false;
+    mifareWakeCard(uid, uid_str, &silent);
+    if (!read) logSDf("QIDI: %s authenticated with %s key but block 4 was unreadable",
+                      uid_str, keyNames[attempt]);
     lastAuthFailureUid[0] = '\0';
-  } else {
-    lastAuthFailureUid[0] = '\0';
+    return read;
   }
-  return read;
+
+  rememberProbe(uid_str, nullptr, false, refused, authStatus);
+  if (shouldLogAuthFailure(uid_str, refused, authStatus))
+    logSDf("QIDI: %s block 4 auth failed for QIDI and factory keys (%s, status=0x%02X)",
+           uid_str, refused ? "refused" : "no answer", authStatus);
+  return false;
 }
 
 void fillTag(const uint8_t uid[4], const char* uid_str, QidiRecord record) {
@@ -150,26 +179,24 @@ bool qidiMifareUidBytes(const char* uid, uint8_t (&bytes)[4]) {
 }
 
 bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
+  (void)factory;  // BoxRFID tries both QIDI keys directly against block 4.
+  qidiMifareForget(uid_str);
+  clearTagData(uid, uid_str);
   uint8_t blocks[MIFARE_DATA_BLOCKS_MAX][MIFARE_BLOCK_BYTES];
-  if (factory == MIFARE_FACTORY_REFUSED) factory = mifareProbeFactory(uid, uid_str);
-  if (factory == MIFARE_FACTORY_BLANK) return false;
-  bool protectedRead = factory != MIFARE_FACTORY_OPENS;
-  bool haveBlock = false;
-  if (!protectedRead && mifareFactoryHeld(uid, blocks) &&
-      mifareBlockIsBlank(blocks[1]) && mifareBlockIsBlank(blocks[2])) haveBlock = true;
-  if (haveBlock) {
-    QidiRecord factoryRecord;
-    haveBlock = qidiDecodeRecord(blocks[0], factoryRecord) == QidiRecordStatus::Decoded;
-  }
-  if (!haveBlock) {
-    protectedRead = true;
-    if (!readForumBlock(uid, uid_str, blocks[0])) return false;
-  }
+  bool protectedRead = false;
+  if (!readForumBlock(uid, uid_str, blocks[0], protectedRead)) return false;
   QidiRecord record;
+  const auto plainStatus = qidiDecodeRecord(blocks[0], record);
+  if (plainStatus == QidiRecordStatus::Blank) {
+    qidiMifareMarkBlank(uid_str, protectedRead);
+    logSDf("QIDI: %s block 4 is blank and writable", uid_str);
+    return false;
+  }
   const auto decoded = protectedRead ? qidiDecodeAuthenticatedRecord(blocks[0], record)
-                                     : qidiDecodeRecord(blocks[0], record);
+                                     : plainStatus;
   if (decoded != QidiRecordStatus::Decoded) {
     logSDf("QIDI: %s block 4 is not a record (status=%u)", uid_str, (unsigned)decoded);
+    clearTagData(uid, uid_str);
     return false;
   }
   // A factory key is used by many plain MIFARE applications. Require a known
@@ -177,6 +204,7 @@ bool qidiReadMifare(const uint8_t uid[4], const char* uid_str, int& factory) {
   if (!qidiProfileValid(MODEL, record) && (!protectedRead || record.vendor != QIDI_VENDOR_ID)) {
     logSDf("QIDI: %s profile IDs are not in the active Plus 4 catalog (material=%u color=%u vendor=%u)",
            uid_str, (unsigned)record.material, (unsigned)record.color, (unsigned)record.vendor);
+    clearTagData(uid, uid_str);
     return false;
   }
   const uint32_t revision = qidiCatalogRevision(MODEL);
@@ -230,5 +258,30 @@ bool qidiMifareUsesProtectedKey(const char* uid) {
 }
 
 bool qidiMifareSelection(const char* uid, QidiWriteSelection& out) {
-  return qidiMifareSnapshot(uid, out) && out.record.vendor == QIDI_VENDOR_ID;
+  return qidiMifareSnapshot(uid, out);
+}
+
+bool qidiMifareBlankSnapshot(const char* uid, bool& protectedKey) {
+  std::lock_guard<std::mutex> guard(observedMutex);
+  if (!uid || !*uid || strcmp(blankUid, uid)) return false;
+  protectedKey = blankProtectedKey;
+  return true;
+}
+
+void qidiMifareForget(const char* uid) {
+  uint8_t bytes[4];
+  if (qidiMifareUidBytes(uid, bytes)) clearTagData(bytes, uid);
+  std::lock_guard<std::mutex> guard(observedMutex);
+  forgetObservationLocked(uid);
+}
+
+void qidiMifareMarkBlank(const char* uid, bool protectedKey) {
+  uint8_t bytes[4];
+  if (!qidiMifareUidBytes(uid, bytes)) return;
+  clearTagData(bytes, uid);
+  std::lock_guard<std::mutex> guard(observedMutex);
+  forgetObservationLocked(uid);
+  snprintf(blankUid, sizeof(blankUid), "%s", uid);
+  blankProtectedKey = protectedKey;
+  memset(observedBlock, 0, sizeof(observedBlock));
 }

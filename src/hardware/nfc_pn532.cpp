@@ -307,6 +307,19 @@ bool pn532AuthMifareSector(int sector, const uint8_t key[6], const uint8_t uid[4
   return ok;
 }
 
+bool pn532AuthMifareBlock(uint8_t block, const uint8_t key[6], const uint8_t uid[4],
+                          uint8_t key_type) {
+  if (!nfc) return false;
+  uint8_t k[6], u[4];
+  memcpy(k, key, sizeof(k));
+  memcpy(u, uid, sizeof(u));
+  const bool ok = nfc->mifareclassic_AuthenticateBlock(
+      u, sizeof(u), block, key_type == NFC_KEY_A ? 0 : 1, k);
+  countExchange();
+  if (!ok) noteAuthStatus();
+  return ok;
+}
+
 // The library's mifareclassic_WriteDataBlock() returns 1 once the PN532
 // acknowledges the command and never looks at the card's answer, so a block
 // the card refused (wrong key for writing, the tag leaving the field) read as

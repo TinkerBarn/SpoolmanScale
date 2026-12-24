@@ -88,12 +88,10 @@ static String body() {
   h += F("</label><div class='inrow'>"
          "<input id='tg-id' type='number' min='1'>"
          "<select id='tg-pick' style='min-width:210px'></select>");
-  // Starts from the scale's own format (tag options on the settings page),
-  // the one it would write after a link. A change here is for this write
-  // only: that setting sits behind the settings gate, this page behind
-  // maintenance.
+  // Keep the Tags page's last selected format separate from the automatic
+  // write format configured in settings.
   h += F("<select id='tg-fmt' style='flex:0 0 auto'>");
-  tagFormatOptions(h, g_tagwrite_fmt, true);
+  tagFormatOptions(h, prefsGetUChar("tagui_fmt", g_tagwrite_fmt), true);
   h += F("</select></div>");
   // QIDI has its own profile picker and block-4 writer; keep that action
   // beside the generic format control so it is discoverable on the Tags page.
@@ -133,13 +131,13 @@ static String body() {
          // whether the write can happen at all, so it belongs where the write
          // is started.
          "<div id='tg-note' class='msg' style='color:var(--warn);margin-top:10px'></div>"
-         "<p class='note'>");
+         "<div id='tg-generic-hints'><p class='note'>");
   h += T(STR_W_TAG_NOTE);
   h += F("</p><p class='note' style='margin-top:8px'>");
   h += T(STR_W_TAG_SIZES);
   h += F("</p><p class='hint' style='margin-top:8px'>");
   h += T(STR_W_TAG_COMPARE);
-  h += F("</p>");
+  h += F("</p></div>");
   h += F("</div>");
 
   bambuCatalogCard(h);
@@ -231,6 +229,10 @@ static String body() {
   h += F(",len:");     h += jsStr(T(STR_W_TAG_LENGTH));
   h += F(",dry:");     h += jsStr(T(STR_W_TAG_DRY));
   h += F(",code:");    h += jsStr(T(STR_W_TAG_CODE));
+  h += F(",qidiId:");  h += jsStr(T(STR_QIDI_MATERIAL_ID));
+  h += F(",type:");    h += jsStr(T(STR_W_TAG_MATERIAL_TYPE));
+  h += F(",box:");     h += jsStr(T(STR_W_TAG_BOX_RANGE));
+  h += F(",matart:");  h += jsStr(T(STR_W_TAG_MATERIAL_ART));
   h += F(",col2:");    h += jsStr(T(STR_W_TAG_COLOR2));
   h += F(",col3:");    h += jsStr(T(STR_W_TAG_COLOR3));
   h += F(",msg:");     h += jsStr(T(STR_TV_MESSAGE));
@@ -276,6 +278,14 @@ static String body() {
   h += F(",t2whint:"); h += jsStr(T(STR_W_T2_WAIT_HINT));
   h += F(",t2qhint:"); h += jsStr(T(STR_QIDI_SECOND_PROMPT));
   h += F(",t2qfail:"); h += jsStr(T(STR_QIDI_LINK_FAILED));
+  h += F(",qpick:"); h += jsStr(T(STR_W_QIDI_PICK_SPOOL));
+  h += F(",qunknown:"); h += jsStr(T(STR_QIDI_WEB_UNKNOWN));
+  h += F(",qready:"); h += jsStr(T(STR_QIDI_WEB_READY));
+  h += F(",qoverwrite:"); h += jsStr(T(STR_QIDI_WEB_OVERWRITE));
+  h += F(",qidi:"); h += jsStr(T(STR_QIDI_FORMAT));
+  h += F(",qmat:"); h += jsStr(T(STR_QIDI_MATERIAL_ID));
+  h += F(",qcol:"); h += jsStr(T(STR_QIDI_COLOR_ID));
+  h += F(",qvendor:"); h += jsStr(T(STR_QIDI_VENDOR_ID));
   h += F(",t2left:");  h += jsStr(T(STR_W_T2_LEFT));
   h += F(",t2link:");  h += jsStr(T(STR_W_T2_LINKING));
   h += F(",t2ok:");    h += jsStr(T(STR_W_T2_OK));
@@ -289,7 +299,7 @@ static String body() {
   h += F(",yesw:");    h += jsStr(T(STR_W_ASK_YES_WRITE));
   h += F(",cancel:");  h += jsStr(T(STR_CANCEL));
   h += F("};"
-         "let tgMaker=false,tgQidiKnown=false,tgCur='',tgRaw='',tgNew='',tgLinked='',tgUid='',tgBackend='',tgCurI=null,tgNewI=null,tgMatched=null,"
+         "let tgMaker=false,tgQidiKnown=false,tgQidiWritable=false,tgCur='',tgRaw='',tgNew='',tgLinked='',tgUid='',tgBackend='',tgCurI=null,tgNewI=null,tgMatched=null,"
          "tgBytes=0,tgNeed=0,tgKindCode=0,tgAdds=false,tgState='idle',"
          // The question about a Bambu tag that does not match the spool, asked
          // once per answer the scale gives.
@@ -332,6 +342,9 @@ static String body() {
          "function renderCurTag(el){if(!el)return;"
          "const h=cardHead(M.cur,M.badge);"
          "if(!tgUid){el.innerHTML=h+'<div class=\"hint\">'+M.notag+'</div>';return;}"
+         "const qidiSelected=document.getElementById('tg-fmt')?.value==='6';"
+         "if(qidiSelected&&tgKindCode===1&&!tgQidiKnown){el.innerHTML=h+'<div class=\"hint\">'+(tgQidiWritable?M.qready:M.qunknown)+'</div>'"
+         "+'<div style=\"margin-top:12px\"><button type=\"button\" class=\"quiet tgraw\" style=\"font-size:11px;padding:3px 8px\">'+M.raw+'</button></div>';return;}"
          // A class, not an onclick: the listener is bound once, below.
          "const rawBtn='<div style=\"margin-top:12px\"><button type=\"button\" class=\"quiet tgraw\" style=\"font-size:11px;padding:3px 8px\">'+M.raw+'</button></div>';"
          "const i=tgCurI;"
@@ -349,15 +362,18 @@ static String body() {
          "const pB=o.proto?(o.proto+(o.version?' v'+o.version:'')):undefined;"
          "rows+=row(M.proto,pA,pB);}"
          "rows+=row(M.cname,i.cname,o.cname);"
+         "rows+=row(M.matart,i.material_art,o.material_art);"
          "rows+=row(M.art,i.article,o.article);"
          "rows+=row(M.sku,i.sku,o.sku);"
+         "rows+=row(M.type,i.type,o.type);"
          "rows+=row(M.nozzle,i.nozzle?i.nozzle+' C':undefined,o.nozzle?o.nozzle+' C':undefined);"
+         "rows+=row(M.box,i.box?i.box+' C':undefined,o.box?o.box+' C':undefined);"
          "rows+=row(M.bed,i.bed?i.bed+' C':undefined,o.bed?o.bed+' C':undefined);"
          "rows+=row(M.weight,i.weight?i.weight+' g':undefined,o.weight?o.weight+' g':undefined);"
          "rows+=row(M.dia,i.dia?i.dia+' mm':undefined,o.dia?o.dia+' mm':undefined);"
          "rows+=row(M.len,i.len?i.len+' m':undefined,o.len?o.len+' m':undefined);"
          "rows+=row(M.dry,dryT(i),dryT(o));"
-         "rows+=row(i.fmt==='Creality'?M.crcode:M.code,i.code,o.code);"
+         "rows+=row(i.fmt==='Creality'?M.crcode:i.fmt==='QIDI'?M.qidiId:M.code,i.code,o.code);"
          "rows+=row(M.ser,i.serial,o.serial);"
          "rows+=row(M.col2,i.color2,o.color2);"
          "rows+=row(M.col3,i.color3,o.color3);"
@@ -395,6 +411,12 @@ static String body() {
          "+'</table>';}"
          "function renderNewPreview(el){if(!el)return;"
          "const h=cardHead(M.will,M.prev);"
+         "const qf=document.getElementById('tg-fmt');"
+         "if(qf&&qf.value==='6'){const vendor=document.getElementById('qd-write-vendor'),mat=document.getElementById('qd-write-material'),col=document.getElementById('qd-write-color');"
+         "if(!vendor||!mat||!col||!vendor.value||!mat.value||!col.value){el.innerHTML=h+'<div class=\"hint\">'+M.qpick+'</div>';return;}"
+         "const option=col.selectedOptions[0],name=option?.textContent||'',color=option?.dataset.hex||'';"
+         "el.innerHTML=h+head(color,M.qidi,esc(mat.selectedOptions[0].text+' - '+name))+'<table>'"
+         "+row(M.qmat,mat.value)+row(M.qcol,col.value)+row(M.qvendor,vendor.value)+'</table>';return;}"
          "const i=tgNewI;"
          "if(!i||!i.fmt){el.innerHTML=h+'<div class=\"hint\">'+M.pickf+'</div>';return;}"
          "const o=tgCurI||{};"
@@ -432,12 +454,13 @@ static String body() {
          "renderCurTag(document.getElementById('tg-cur'));"
          "renderMatchedSpool(document.getElementById('tg-matched'));"
          "renderNewPreview(document.getElementById('tg-new'));}"
-         "function tgSync(){tgDraw();tlSync();cfsLink();const b=document.getElementById('tg-btn');if(!b)return;"
+         "function tgSync(){const fs=document.getElementById('tg-fmt');const qidi=fs&&fs.value==='6';"
+         "const gh=document.getElementById('tg-generic-hints');if(gh)gh.hidden=qidi;"
+         "tgDraw();tlSync();cfsLink();const b=document.getElementById('tg-btn');if(!b)return;"
          // Said before the write, not after it. The capacity check inside the
          // firmware refuses the same tag, but only once the user has already
          // pressed the button and put the tag on the reader.
          "const small=tgNeed&&tgBytes&&tgNeed>tgBytes;"
-         "const fs=document.getElementById('tg-fmt');"
          "const fn=fs&&fs.selectedOptions[0]?fs.selectedOptions[0].textContent:'';"
          "const n=document.getElementById('tg-note');"
          "const er=document.getElementById('tg-erase');"
@@ -445,12 +468,12 @@ static String body() {
          // writable, and the write itself says so if it does not fit.
          // A MIFARE tag is written only as Creality CFS, and only when the
          // scale says this one can take it (services/cfs_offer).
-         "const qidi=fs&&fs.value==='6';"
          "const cf=tgKindCode===1&&!!tgCfs.ok,ro=!qidi&&(tgKindCode===3||(tgKindCode===1&&!cf));"
          // Any tag can be linked, a read-only one included; it needs a spool.
          "const lk=document.getElementById('tg-lnk');"
          "if(lk)lk.disabled=!tgUid||!parseInt(document.getElementById('tg-id').value);"
-         "if(n)n.textContent=ro?(tgKindCode===1&&tgCfs.off?CF.off:M.rolink):!tgNew?M.pickf:small"
+         "if(n)n.textContent=qidi?(!tgUid?'':tgQidiKnown?M.qoverwrite:tgQidiWritable?M.qready:M.qunknown):"
+         "ro?(tgKindCode===1&&tgCfs.off?CF.off:M.rolink):!tgNew?M.pickf:small"
          "?M.toosmall.replace('%s',fn).replace('%u',tgNeed).replace('%u',tgBytes)"
          // tgLinked is already "a different tag than the one on the reader" - the
          // comparison used to happen here and compared "047F3ABBD12A81" against
@@ -487,9 +510,10 @@ static String body() {
          "o.value='';o.textContent=t;p.appendChild(o);}"
          // Back to "pick a spool" empties the number too, or the preview of
          // the spool picked before would stay standing.
+         "function spoolChanged(){document.getElementById('tg-link').checked=parseInt(document.getElementById('tg-id').value)>0;"
+         "loadPreview();document.dispatchEvent(new CustomEvent('qidi-spool-change'));}"
          "function pickSpool(){const p=document.getElementById('tg-pick');"
-         "document.getElementById('tg-id').value=p.value||'';loadPreview();"
-         "document.dispatchEvent(new CustomEvent('qidi-spool-change'));}"
+         "document.getElementById('tg-id').value=p.value||'';spoolChanged();}"
          // 202 means the device is still fetching; asked again until it is not.
          "function loadSpools(n){const p=document.getElementById('tg-pick');if(!p)return;"
          "if(!n)setOpt(p,M.pick);"
@@ -505,7 +529,7 @@ static String body() {
          "function tgPoll(){fetch('/api/tag').then(r=>r.json()).then(d=>{"
          "document.getElementById('tg-uid').textContent="
          "d.uid?(M.onread+' '+d.uid+' ('+d.kind+')'):M.notag;"
-         "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;tgQidiKnown=!!d.qidiKnown;"
+         "tgUid=d.uid||'';tgCurI=d.uid?d.info:null;tgBytes=d.bytes||0;tgKindCode=d.kindcode||0;tgQidiKnown=!!d.qidiKnown;tgQidiWritable=!!d.qidiWritable;"
          "document.dispatchEvent(new CustomEvent('qidi-reader',{detail:{uid:tgUid,writable:!!d.qidiWritable,known:!!d.qidiKnown}}));"
          "tgBackend=d.backend||'';tgCur=d.content||'';tgRaw=d.raw||'';tgMatched=d.matched;tgAdds=!!d.linkadds;tgMaker=!!d.maker;"
          // A MIFARE tag known to be empty is blank here, as on the device.
@@ -628,12 +652,15 @@ static String body() {
          "if(t.dataset.t2=='qidi'){fetch('/api/tag/second',{method:'POST',body:'qidi,'+t.dataset.spool+','+tgUid}).catch(()=>{});after();return;}"
          "if(t.dataset.t2=='cancel'){fetch('/api/tag/second',{method:'POST',body:'cancel'}).catch(()=>{});after();}});"
          "document.getElementById('tg-fmt').addEventListener('change',()=>{const f=document.getElementById('tg-fmt').value;"
+         "fetch('/api/tagwrite-format',{method:'POST',body:f}).catch(()=>{});"
          "document.dispatchEvent(new CustomEvent('qidi-format',{detail:{selected:f==='6'}}));loadPreview();});"
          "document.addEventListener('qidi-ready',tgSync);"
-         "document.getElementById('tg-id').addEventListener('input',()=>{loadPreview();document.dispatchEvent(new CustomEvent('qidi-spool-change'));});"
+         "document.getElementById('tg-id').addEventListener('input',spoolChanged);"
          "document.getElementById('tg-pick').addEventListener('change',pickSpool);"
          "document.getElementById('tg-btn').addEventListener('click',writeTag);"
          "document.getElementById('tg-erase').addEventListener('click',eraseTag);"
+         "fetch('/api/tagwrite-format',{cache:'no-store'}).then(r=>r.json()).then(d=>{const f=document.getElementById('tg-fmt');"
+         "if(f&&Number.isInteger(d.format)){f.value=String(d.format);document.dispatchEvent(new CustomEvent('qidi-format',{detail:{selected:f.value==='6'}}));loadPreview();tgSync();}}).catch(()=>{});"
          "tgPoll();setInterval(tgPoll,3000);loadSpools();tgSync();});"
          "</script>");
   return h;
@@ -708,7 +735,7 @@ static String tagKindLocal() {
   if (k == TAG_KIND_NONE) return String("");
   if (k == TAG_KIND_MIFARE) {
     if (!strcmp(tagCachedInfo()->fmt, "QIDI")) return String(T(STR_QIDI_FORMAT));
-    return String(tagCfsKindText());
+    return String(T(STR_QIDI_WEB_ACCESS_UNKNOWN));
   }
   if (k == TAG_KIND_VICINITY) return String(T(STR_W_TAG_KIND_VICINITY));
 
