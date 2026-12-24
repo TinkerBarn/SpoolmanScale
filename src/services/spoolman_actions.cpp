@@ -2,6 +2,7 @@
 #include "services/tag_field.h"
 #include "services/filaman_api.h"
 #include "services/tag_uid.h"
+#include "services/spoolman_uid_mirror.h"
 #include "services/user_options.h"
 #include "app/app_state.h"
 
@@ -233,69 +234,9 @@ static int noteCode(int code) {
   return serverReachNote(code, true);
 }
 
-// Keep the two commonly consumed Spoolman UID lists in step with the native
-// relation. They are optional user-defined fields and may be absent.
-static bool syncUidMirror(int spool_id, const char* key, const char* current,
-                          const char* uid, bool remove, bool clear_all = false) {
-  if (!backendHasExtraField(key)) return true;
-  char next[CARD_UIDS_MAX] = "";
-  if (!clear_all && current && current[0]) {
-    if (remove) cardUidsRemove(current, uid, next, sizeof(next));
-    else {
-      CardUidsResult r = cardUidsAppend(current, uid, next, sizeof(next));
-      if (r == CARD_UIDS_FULL) return false;
-      if (r == CARD_UIDS_ALREADY_PRESENT) return true;
-    }
-  } else if (!remove && !clear_all) {
-    CardUidsResult r = cardUidsAppend("", uid, next, sizeof(next));
-    if (r == CARD_UIDS_FULL) return false;
-  }
-  if (!strcmp(current ? current : "", next)) return true;
-  int c = noteCode(backendPatchExtraField(cfg_spoolman_base, spool_id, key, next));
-  logSDf("UID mirror ID=%d %s='%s' HTTP %d", spool_id, key, next, c);
-  return c >= 200 && c < 300;
+bool tagBindingFailedOnNetwork() {
+  return s_net_failed || spoolmanUidMirrorFailedOnNetwork();
 }
-
-bool syncSpoolmanUidMirrors(int spool_id) {
-  JsonDocument doc;
-  int code = backendGetSpoolJson(cfg_spoolman_base, spool_id, doc, 5000);
-  if (code != 200) {
-    logSDf("UID mirror ID=%d fresh read failed, HTTP %d", spool_id, code);
-    return false;
-  }
-  char list[CARD_UIDS_MAX] = "";
-  size_t used = 0;
-  for (JsonObjectConst tag : doc["tags"].as<JsonArrayConst>()) {
-    const char* raw = tag["uid"] | "";
-    char uid[24];
-    tagUidNormalize(raw, uid, sizeof(uid));
-    if (!uid[0] || cardUidsContain(list, uid)) continue;
-    size_t n = strlen(uid);
-    if (used + n + (used ? 1 : 0) >= sizeof(list)) return false;
-    if (used) list[used++] = ',';
-    memcpy(list + used, uid, n + 1);
-    used += n;
-  }
-  bool ok = true;
-  const char* keys[] = { "card_uids", RFID_TAG_FIELD };
-  for (const char* key : keys) {
-    if (!backendHasExtraField(key)) continue;
-    char current[CARD_UIDS_MAX] = "";
-    JsonVariantConst value = doc["extra"][key];
-    const char* raw = value | "";
-    size_t n = strlen(raw);
-    if (n >= 2 && raw[0] == '"' && raw[n - 1] == '"') {
-      memcpy(current, raw + 1, n - 2); current[n - 2] = '\0';
-    } else snprintf(current, sizeof(current), "%s", raw);
-    if (strcmp(current, list) == 0) continue;
-    int c = noteCode(backendPatchExtraField(cfg_spoolman_base, spool_id, key, list));
-    logSDf("UID mirror ID=%d %s='%s' HTTP %d", spool_id, key, list, c);
-    ok = ok && c >= 200 && c < 300;
-  }
-  return ok;
-}
-
-bool tagBindingFailedOnNetwork() { return s_net_failed; }
 
 // Drops every native tag the spool holds, taken from the list the lookup
 // captured, and falls back to the one identity in hand when nothing was.
@@ -457,6 +398,7 @@ bool patchSpoolTag(int spool_id, const char* uuid, const char* const* field_valu
                    bool additional, bool bambu_chip_uid) {
   // No WiFi is the plainest way of not reaching the server.
   s_net_failed = !wifi_ok;
+  spoolmanUidMirrorResetNetworkFailure();
   if (!wifi_ok) return false;
   const bool clearing = (!uuid || !uuid[0]);
   sm_tag_conflict_spool = 0;   // stale from an earlier attempt would mislead
@@ -668,8 +610,9 @@ bool patchSpoolTag(int spool_id, const char* uuid, const char* const* field_valu
 
     if (!has_value && src >= 0) clearMigrationSource(spool_id, (uint8_t)src, field_values[src]);
     if (backendMode() == BACKEND_SPOOLMAN) {
-      syncUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], uuid, false);
-      syncUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, uuid, false);
+      syncSpoolmanUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], uuid,
+                            UidMirrorAction::Add);
+      syncSpoolmanUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, uuid, UidMirrorAction::Add);
     }
     return true;
   }
@@ -695,8 +638,9 @@ bool patchSpoolTag(int spool_id, const char* uuid, const char* const* field_valu
 
   if (src >= 0) clearMigrationSource(spool_id, (uint8_t)src, field_values[src]);
   if (backendMode() == BACKEND_SPOOLMAN) {
-    syncUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], uuid, false);
-    syncUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, uuid, false);
+    syncSpoolmanUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], uuid,
+                          UidMirrorAction::Add);
+    syncSpoolmanUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, uuid, UidMirrorAction::Add);
   }
   return true;
 }
@@ -751,6 +695,7 @@ static void unlinkTagFromFields(int spool_id, const char* uid) {
 
 void unlinkCardUid(int spool_id, const char* uid, bool all) {
   s_net_failed = !wifi_ok;
+  spoolmanUidMirrorResetNetworkFailure();
   if (!wifi_ok) return;
 
   // A natively bound spool keeps its tags in the relation, not in a field.
@@ -790,8 +735,10 @@ void unlinkCardUid(int spool_id, const char* uid, bool all) {
     bool did = false;
     for (uint8_t i = 0; i < TAG_FIELD_EXTRA_COUNT; i++)
       if (clearBoundFieldIfSet(spool_id, i)) did = true;
-    syncUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], "", true, true);
-    syncUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, "", true, true);
+    syncSpoolmanUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], "",
+                          UidMirrorAction::ClearAll);
+    syncSpoolmanUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, "",
+                          UidMirrorAction::ClearAll);
     if (backendHasNativeTags() && !syncSpoolmanUidMirrors(spool_id))
       logSDf("UNLINK ID=%d: UID mirror sync incomplete", spool_id);
     if (!did) logSDf("UNLINK ID=%d nothing to clear, no field set", spool_id);
@@ -800,8 +747,10 @@ void unlinkCardUid(int spool_id, const char* uid, bool all) {
 
   unlinkTagFromFields(spool_id, uid);
   const char* removed_uid = tagNativeUid(uid);
-  syncUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], removed_uid, true);
-  syncUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, removed_uid, true);
+  syncSpoolmanUidMirror(spool_id, "card_uids", sm_tag_values[TAG_FIELD_CARD_UIDS], removed_uid,
+                        UidMirrorAction::Remove);
+  syncSpoolmanUidMirror(spool_id, RFID_TAG_FIELD, sm_hw_uid_value, removed_uid,
+                        UidMirrorAction::Remove);
   if (backendHasNativeTags() && !syncSpoolmanUidMirrors(spool_id))
     logSDf("UNLINK ID=%d: UID mirror sync incomplete", spool_id);
 }

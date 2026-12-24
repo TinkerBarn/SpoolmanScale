@@ -4630,19 +4630,19 @@ const char* const STRINGS[][3] = {
   // ── Embedding from any address (issue #78) ──
   { "Dashboard-Einbettung erlauben",
     "Allow dashboard embedding",
-    "Intégrer depuis toute adresse" },  // STR_EMBED_ANY
+    "Intégration du tableau de bord" },  // STR_EMBED_ANY
   { "Auch für lokale Dashboards",
     "Also for local dashboards",
-    "Ouvrir le backend par nom ou IP" },  // STR_EMBED_ANY_SUB
+    "Inclure les tableaux locaux" },  // STR_EMBED_ANY_SUB
   { "An: Jede Website kann die Waage in einem iframe anzeigen. Nur in vertrauenswürdigen Umgebungen aktivieren. Wartungssperren bleiben bestehen.\n\nAus: Die bisherige Einschränkung gilt.",
     "On: any website can display the scale in an iframe. Enable only in a trusted environment. Maintenance locks remain in effect.\n\nOff: existing restrictions apply.",
-    "Activé : le backend affiche la balance dans sa page, que vous l'ouvriez par son nom ou son IP (en http). Mais toute autre page ouverte dans ce navigateur peut alors aussi l'intégrer, poser ses boutons dessus et faire cliquer ce que l'interface web autorise. Flashage, effacement et redémarrage restent bloqués tant que Maintenance est désactivé.\n\nDésactivé : seule l'adresse du backend saisie sur la balance peut l'intégrer." },  // STR_EMBED_ANY_INFO
+    "Activé : tout site peut afficher la balance en iframe. À utiliser seulement dans un environnement sûr. Les blocages de maintenance restent actifs.\n\nDésactivé : restrictions actuelles." },  // STR_EMBED_ANY_INFO
   { "%s im Browser über http öffnen, unter dieser oder einer anderen Adresse",
     "Open %s in the browser over http, at this address or any other",
     "Ouvrez %s dans le navigateur en http, à cette adresse ou à une autre" },  // STR_W_EMBED_OPEN_ANY
   { "Dashboard-Einbettung ist an: Jede Website kann die Waage in einem iframe anzeigen.",
     "Dashboard embedding is on: any website can display the scale in an iframe.",
-    "« Intégrer depuis toute adresse » est activé : la balance s'affiche sous un nom comme sous une IP, tant que le backend est ouvert en http. En contrepartie, toute autre page de ce navigateur pourrait aussi l'intégrer." },  // STR_W_EMBED_NOTE_ANY
+    "Intégration activée : tout site peut afficher la balance en iframe." },  // STR_W_EMBED_NOTE_ANY
   // ── Diagnosis: a stored zero that holds a load (Issue #102) ──
   { "Nullpunkt passt nicht", "Zero point is off", "Point zéro décalé" },  // STR_DIAG_ZERO_BANNER
   { "Nullpunkt passt nicht", "Zero point is off", "Point zéro décalé" },  // STR_DIAG_ZERO_TITLE
@@ -5042,7 +5042,7 @@ const char* const STRINGS[][3] = {
   { "Snapmaker U1", "Snapmaker U1", "Snapmaker U1" },  // STR_W_U1_TITLE
   { "Direkte Verbindung über Moonraker. Erfordert paxx12 Extended-Firmware, aktiviertes RFID External, Spoolman und SpoolLink. Vor jeder Zuweisung wird der Druckerstatus frisch geprüft. Gesendet wird nur, wenn der Status lesbar ist und der Drucker nicht druckt; Standby und Pause sind erlaubt.",
     "Direct Moonraker connection. Requires paxx12 Extended Firmware, RFID External enabled, Spoolman and SpoolLink. The printer state is checked immediately before each assignment. Sending is allowed when the status is readable and the printer is not printing; standby and paused states are allowed.",
-    "Connexion directe par Moonraker. Nécessite le firmware étendu paxx12, RFID External activé, Spoolman et SpoolLink. L’état de l’imprimante est vérifié juste avant chaque affectation. L’envoi est autorisé si l’état est lisible et que l’imprimante n’imprime pas ; les états veille et en pause sont autorisés." },  // STR_W_U1_HELP
+    "Connexion directe par Moonraker. Nécessite le firmware étendu paxx12, RFID External, Spoolman et SpoolLink. L’état est vérifié avant chaque affectation. L’envoi est autorisé si l’état est lisible et que l’imprimante n’imprime pas ; veille et pause sont acceptées." },  // STR_W_U1_HELP
   { "U1-Unterstützung", "Enable U1 support",
     "Activer la prise en charge U1" },  // STR_W_U1_ENABLE
   { "IP-Adresse oder Hostname", "IP address or hostname",
@@ -5088,7 +5088,7 @@ const char* const STRINGS[][3] = {
   { "Die gewählte Spule ist in Spoolman nicht verfügbar.", "The selected spool is unavailable in Spoolman.",
     "La bobine choisie est indisponible dans Spoolman." },  // STR_U1_SPOOL_UNAVAILABLE
   { "Zuweisung gesperrt: U1 druckt oder Druckerstatus nicht verfügbar.", "Assignment blocked: printer is printing or its status is unavailable.",
-    "Affectation bloquée : impression en cours ou état de l’imprimante indisponible." },  // STR_U1_NOT_STANDBY
+    "Affectation bloquée : impression en cours ou état indisponible." },  // STR_U1_NOT_STANDBY
   { "Gesendet. Die U1 hat die Zuweisung nicht bestätigt.", "Sent. The U1 did not confirm the assignment.",
     "Envoi effectué. Affectation non confirmée." },  // STR_U1_READBACK
   { "Filament ist bereits geladen. Zuweisung überschreiben?", "Filament is already loaded. Replace its assignment?",
@@ -5271,9 +5271,9 @@ const char* const STRINGS[][3] = {
   { "Druckeradresse gespeichert. Katalog geprüft.",
     "Printer address saved. Catalog validated.",
     "Adresse enregistrée. Catalogue valide." },  // STR_W_QIDI_PRINTER_READY
-  { "Materialtyp", "Material type", "Type de matériau" },
-  { "Trocknungsbereich Box", "Drying box range", "Plage de séchage de la box" },
-  { "Materialart", "Filament", "Filament" },
+{ "Materialtyp",           "Material type",    "Type de matériau" },  // STR_W_TAG_MATERIAL_TYPE
+{ "Trocknungsbereich Box", "Drying box range", "Plage de séchage de la box" },  // STR_W_TAG_BOX_RANGE
+{ "Materialart",           "Filament",         "Filament" },  // STR_W_TAG_MATERIAL_ART
 };
 
 StringID tagWriteResultString(uint8_t code) {
