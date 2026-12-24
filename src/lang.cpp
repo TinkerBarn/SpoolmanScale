@@ -5040,9 +5040,9 @@ const char* const STRINGS[][3] = {
     "%d sur %d affichés - retour, puis une couleur pour le reste" },  // STR_DBPICK_SHOWN_OF
   { "Snapmaker U1", "Snapmaker U1", "Snapmaker U1" },  // STR_W_U1_TAB
   { "Snapmaker U1", "Snapmaker U1", "Snapmaker U1" },  // STR_W_U1_TITLE
-  { "Direkte Verbindung über Moonraker. Erfordert paxx12 Extended-Firmware, aktiviertes RFID External, Spoolman und SpoolLink. Vor jeder Zuweisung wird der Druckerstatus frisch geprüft; nur bestätigter Standby erlaubt das Senden.",
-    "Direct Moonraker connection. Requires paxx12 Extended Firmware, RFID External enabled, Spoolman and SpoolLink. The printer state is checked immediately before each assignment; sending is allowed only after confirmed standby.",
-    "Connexion directe par Moonraker. Nécessite le firmware étendu paxx12, RFID External activé, Spoolman et SpoolLink. L’état de l’imprimante est vérifié juste avant chaque affectation ; l’envoi n’est autorisé qu’après confirmation de l’état veille." },  // STR_W_U1_HELP
+  { "Direkte Verbindung über Moonraker. Erfordert paxx12 Extended-Firmware, aktiviertes RFID External, Spoolman und SpoolLink. Vor jeder Zuweisung wird der Druckerstatus frisch geprüft. Gesendet wird nur, wenn der Status lesbar ist und der Drucker nicht druckt; Standby und Pause sind erlaubt.",
+    "Direct Moonraker connection. Requires paxx12 Extended Firmware, RFID External enabled, Spoolman and SpoolLink. The printer state is checked immediately before each assignment. Sending is allowed when the status is readable and the printer is not printing; standby and paused states are allowed.",
+    "Connexion directe par Moonraker. Nécessite le firmware étendu paxx12, RFID External activé, Spoolman et SpoolLink. L’état de l’imprimante est vérifié juste avant chaque affectation. L’envoi est autorisé si l’état est lisible et que l’imprimante n’imprime pas ; les états veille et en pause sont autorisés." },  // STR_W_U1_HELP
   { "U1-Unterstützung", "Enable U1 support",
     "Activer la prise en charge U1" },  // STR_W_U1_ENABLE
   { "IP-Adresse oder Hostname", "IP address or hostname",
@@ -5071,7 +5071,7 @@ const char* const STRINGS[][3] = {
     "Affectation en cours…" },  // STR_W_U1_BUSY
   { "Zuweisung bestätigt", "Assignment verified",
     "Affectation vérifiée" },  // STR_W_U1_DONE
-  { "Filamentzuweisung fehlgeschlagen", "Assignment failed or printer is not in standby",
+  { "Filamentzuweisung fehlgeschlagen", "Assignment failed",
     "Échec de l’affectation du filament" },  // STR_W_U1_FAIL
   { "belegt", "loaded",
     "chargée" },  // STR_W_U1_LOADED
@@ -5087,8 +5087,8 @@ const char* const STRINGS[][3] = {
     "À U1" },  // STR_U1_ASSIGN
   { "Die gewählte Spule ist in Spoolman nicht verfügbar.", "The selected spool is unavailable in Spoolman.",
     "La bobine choisie est indisponible dans Spoolman." },  // STR_U1_SPOOL_UNAVAILABLE
-  { "Zuweisung gesperrt: U1 nicht sicher im Standby.", "Assignment blocked: U1 standby not confirmed.",
-    "Affectation bloquée : veille non confirmée." },  // STR_U1_NOT_STANDBY
+  { "Zuweisung gesperrt: U1 druckt oder Druckerstatus nicht verfügbar.", "Assignment blocked: printer is printing or its status is unavailable.",
+    "Affectation bloquée : impression en cours ou état de l’imprimante indisponible." },  // STR_U1_NOT_STANDBY
   { "Gesendet. Die U1 hat die Zuweisung nicht bestätigt.", "Sent. The U1 did not confirm the assignment.",
     "Envoi effectué. Affectation non confirmée." },  // STR_U1_READBACK
   { "Filament ist bereits geladen. Zuweisung überschreiben?", "Filament is already loaded. Replace its assignment?",

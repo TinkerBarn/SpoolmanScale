@@ -19,7 +19,7 @@ Use the scale or its web interface to assign a Spoolman spool to one of the U1's
 
 | Setting saved in the web interface | Effect on the scale and web interface |
 | --- | --- |
-| **Enabled**, with a host configured | The integration is active in local Spoolman mode. The **Snapmaker U1** page reads the printer status and offers assignment. On the touchscreen, the printer view shows the U1 in place of the other Spoolman printer source, and eligible spools get an **An U1 / To U1** action. Assignment still requires confirmed standby and a reachable printer. |
+| **Enabled**, with a host configured | The integration is active in local Spoolman mode. The **Snapmaker U1** page reads the printer status and offers assignment. On the touchscreen, the printer view shows the U1 in place of the other Spoolman printer source, and eligible spools get an **An U1 / To U1** action. Assignment requires a reachable printer with a readable status that is not `printing`. Standby and paused states are allowed. |
 | **Disabled** (default) | The scale stops requesting U1 status and accepting new U1 assignments. The U1 actions disappear from the touchscreen, and the normal printer view follows the configured backend again. The **Snapmaker U1** web tab remains available in local Spoolman mode so you can change the settings or enable it later. |
 
 The switch controls SpoolmanScale only. Turning it off leaves printer settings, existing toolhead assignments and Spoolman inventory intact. The saved host and port are retained if you leave them in the form when disabling support.
@@ -39,7 +39,7 @@ Under the hood, the scale uses Moonraker to send paxx12's documented [`SET_SPOOL
 | --- | --- |
 | The **Snapmaker U1** web tab is missing | Select local Spoolman and make sure the web interface permits configuration pages. |
 | The printer is offline or the status is unknown | Check the U1 IP or hostname and the Moonraker port. Try the IP if a `.local` hostname fails. |
-| Assignment is blocked | Wait for confirmed standby. If the scale reports different Spoolman servers, check the exact URL on both devices. |
+| Assignment is blocked | Check that the printer is not printing and that its status can be read. Standby and paused states are allowed. If the scale reports different Spoolman servers, check the exact URL on both devices. |
 | A toolhead shows no remaining weight | Check that the Filament Manager shows an active Spoolman spool for that toolhead and that Spoolman provides its remaining weight. A known empty spool shows **0 g**. |
 
 The U1 interface design and workflow took inspiration from [Filament HUB Station](https://github.com/wlodeka/Filament_HUB_Station).

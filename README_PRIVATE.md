@@ -30,7 +30,7 @@ Das funktioniert auch mit einem lokal gespeicherten Dashboard (`file://`), sofer
 
 ## Snapmaker U1
 
-The scale can show all four U1 toolheads and assign a Spoolman spool from the screen or web interface. Assignments require a fresh printer status confirming standby; the scale checks the selected toolhead and reads back the result. The integration uses Moonraker and is available only with the local Spoolman backend.
+The scale can show all four U1 toolheads and assign a Spoolman spool from the screen or web interface. Before assignment, it requires a fresh, readable printer status that is not `printing`; standby and paused states are allowed. It checks the selected toolhead and reads back the result. The integration uses Moonraker and is available only with the local Spoolman backend.
 
 Requirements and setup steps are in [README-U1.md](README-U1.md). In short, the U1 needs paxx12 Extended Firmware, Spoolman/SpoolLink enabled, and Filament Detection set to External. The scale and printer must use the same Spoolman URL. Configure the printer host and Moonraker port on the scale's **Snapmaker U1 → Settings** page. Port `7125` is the default. A `.local` host depends on working mDNS; use the printer's IP address if name resolution fails.
 
