@@ -33,28 +33,28 @@ StringID qidiColorName(uint16_t id) {
   switch (id) {
     case 1: return STR_QIDI_COLOR_WHITE;
     case 2: return STR_QIDI_COLOR_BLACK;
-    case 3: return STR_QIDI_COLOR_SILVER;
-    case 4: return STR_QIDI_COLOR_LIME_GREEN;
-    case 5: return STR_QIDI_COLOR_SPRING_GREEN;
+    case 3: return STR_QIDI_COLOR_GREY;
+    case 4: return STR_QIDI_COLOR_LIGHT_GREEN;
+    case 5: return STR_QIDI_COLOR_MINT;
     case 6: return STR_QIDI_COLOR_BLUE;
     case 7: return STR_QIDI_COLOR_PINK;
     case 8: return STR_QIDI_COLOR_YELLOW;
-    case 9: return STR_QIDI_COLOR_DARK_GREEN;
+    case 9: return STR_QIDI_COLOR_GREEN;
     case 10: return STR_QIDI_COLOR_LIGHT_BLUE;
-    case 11: return STR_QIDI_COLOR_ROYAL_BLUE;
+    case 11: return STR_QIDI_COLOR_DARK_BLUE;
     case 12: return STR_QIDI_COLOR_LAVENDER;
-    case 13: return STR_QIDI_COLOR_GOLD;
-    case 14: return STR_QIDI_COLOR_NAVY;
+    case 13: return STR_QIDI_COLOR_LIME;
+    case 14: return STR_QIDI_COLOR_ROYAL_BLUE;
     case 15: return STR_QIDI_COLOR_SKY_BLUE;
-    case 16: return STR_QIDI_COLOR_PURPLE;
-    case 17: return STR_QIDI_COLOR_CORAL;
+    case 16: return STR_QIDI_COLOR_VIOLET;
+    case 17: return STR_QIDI_COLOR_ROSE;
     case 18: return STR_QIDI_COLOR_RED;
     case 19: return STR_QIDI_COLOR_BEIGE;
-    case 20: return STR_QIDI_COLOR_GREY;
+    case 20: return STR_QIDI_COLOR_SILVER;
     case 21: return STR_QIDI_COLOR_BROWN;
     case 22: return STR_QIDI_COLOR_KHAKI;
     case 23: return STR_QIDI_COLOR_ORANGE;
-    case 24: return STR_QIDI_COLOR_TAN;
+    case 24: return STR_QIDI_COLOR_BRONZE;
     default: return STR_QIDI_COLOR_ID;
   }
 }
@@ -205,7 +205,7 @@ void writeScript(String& h) {
          "let recognized=false;"
          "function sync(){"
          "const selected=col.selectedOptions[0],hex=selected?.dataset.hex||'';"
-         "if(colorSwatch){colorSwatch.style.backgroundColor=hex;colorSwatch.classList.toggle('qdcolor-silver',selected?.value==='3');}"
+         "if(colorSwatch){colorSwatch.style.backgroundColor=hex;colorSwatch.classList.toggle('qdcolor-silver',selected?.value==='20');}"
          "if(colorName)colorName.textContent=selected?.textContent||messages.pickColor;"
          "const hasSpool=!!spool();if(!hasSpool)document.getElementById('tg-link').checked=false;"
          "submit.disabled=busy||!candidate||(hasSpool&&profileSpool!==spool())||!revision||!vendor.value||!mat.value||!col.value;"
@@ -230,7 +230,7 @@ void writeScript(String& h) {
          "sortedColors(pairs).forEach(([key,name,hex])=>{const option=new Option(name,key);option.dataset.hex=hex;col.add(option);"
          "const row=document.createElement('button');row.type='button';row.className='qdcolor-item';row.dataset.id=key;"
          "row.setAttribute('role','option');const chip=document.createElement('span');chip.className='qdcolor-chip';"
-         "chip.style.backgroundColor=hex;if(key==='3')chip.classList.add('qdcolor-silver');"
+         "chip.style.backgroundColor=hex;if(key==='20')chip.classList.add('qdcolor-silver');"
          "row.append(chip,document.createTextNode(name));menu.append(row);});"
          "col.value=id||'';sync();}"
          "function refresh(){const current=spool(),generation=++request;revision=0;sync();"

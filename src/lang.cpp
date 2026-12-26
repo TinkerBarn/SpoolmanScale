@@ -5199,49 +5199,50 @@ const char* const STRINGS[][3] = {
     "Blanc" },  // STR_QIDI_COLOR_WHITE
   { "Schwarz", "Black",
     "Noir" },  // STR_QIDI_COLOR_BLACK
-  { "Silber", "Silver",
-    "Argent" },  // STR_QIDI_COLOR_SILVER
-  { "Limettengrün", "Lime Green",
-    "Vert citron" },  // STR_QIDI_COLOR_LIME_GREEN
-  { "Frühlingsgrün", "Spring Green",
-    "Vert vif" },  // STR_QIDI_COLOR_SPRING_GREEN
+  { "Grau", "Gray",
+    "Gris" },  // STR_QIDI_COLOR_GREY
+  { "Hellgrün", "Light green",
+    "Vert clair" },  // STR_QIDI_COLOR_LIGHT_GREEN
+  { "Minzgrün", "Mint",
+    "Menthe" },  // STR_QIDI_COLOR_MINT
   { "Blau", "Blue",
     "Bleu" },  // STR_QIDI_COLOR_BLUE
   { "Pink", "Pink",
     "Rose" },  // STR_QIDI_COLOR_PINK
   { "Gelb", "Yellow",
     "Jaune" },  // STR_QIDI_COLOR_YELLOW
-  { "Dunkelgrün", "Dark Green",
-    "Vert foncé" },  // STR_QIDI_COLOR_DARK_GREEN
+  { "Grün", "Green",
+    "Vert" },  // STR_QIDI_COLOR_GREEN
   { "Hellblau", "Light Blue",
     "Bleu clair" },  // STR_QIDI_COLOR_LIGHT_BLUE
-  { "Königsblau", "Royal Blue",
-    "Bleu roi" },  // STR_QIDI_COLOR_ROYAL_BLUE
+  { "Dunkelblau", "Dark blue",
+    "Bleu foncé" },  // STR_QIDI_COLOR_DARK_BLUE
   { "Lavendel", "Lavender",
     "Lavande" },  // STR_QIDI_COLOR_LAVENDER
-  { "Gold",                                    "Gold",                                "Or" },  // STR_QIDI_COLOR_GOLD
-  { "Marineblau", "Navy",
-    "Marine" },  // STR_QIDI_COLOR_NAVY
+  { "Limette", "Lime",
+    "Lime" },  // STR_QIDI_COLOR_LIME
+  { "Königsblau", "Royal blue",
+    "Bleu roi" },  // STR_QIDI_COLOR_ROYAL_BLUE
   { "Himmelblau", "Sky Blue",
     "Bleu ciel" },  // STR_QIDI_COLOR_SKY_BLUE
-  { "Violett", "Purple",
-    "Violet" },  // STR_QIDI_COLOR_PURPLE
-  { "Koralle", "Coral",
-    "Corail" },  // STR_QIDI_COLOR_CORAL
+  { "Violett", "Violet",
+    "Violet" },  // STR_QIDI_COLOR_VIOLET
+  { "Rose", "Rose",
+    "Rose" },  // STR_QIDI_COLOR_ROSE
   { "Rot", "Red",
     "Rouge" },  // STR_QIDI_COLOR_RED
   { "Beige", "Beige",
     "Beige" },  // STR_QIDI_COLOR_BEIGE
-  { "Grau", "Grey",
-    "Gris" },  // STR_QIDI_COLOR_GREY
+  { "Silber", "Silver",
+    "Argent" },  // STR_QIDI_COLOR_SILVER
   { "Braun", "Brown",
     "Brun" },  // STR_QIDI_COLOR_BROWN
   { "Khaki", "Khaki",
     "Kaki" },  // STR_QIDI_COLOR_KHAKI
   { "Orange", "Orange",
     "Orange" },  // STR_QIDI_COLOR_ORANGE
-  { "Hellbraun", "Tan",
-    "Brun clair" },  // STR_QIDI_COLOR_TAN
+  { "Bronze", "Bronze",
+    "Bronze" },  // STR_QIDI_COLOR_BRONZE
   { "QIDI-Drucker (optional)", "QIDI printer (optional)",
     "QIDI (facultatif)" },  // STR_W_QIDI_PRINTER_URL
   { "Verbindung testen", "Test connection",

@@ -24,11 +24,11 @@ assert "if(recognized&&!await ask(" in web_qidi
 assert "function colorOptions(pairs,id)" in web_qidi and "className='qdcolor-item'" in web_qidi
 assert "jsonEsc(T(qidiColorName(entry.id)))" in web_qidi
 expected_color_names = {
-    1: "WHITE", 2: "BLACK", 3: "SILVER", 4: "LIME_GREEN", 5: "SPRING_GREEN",
-    6: "BLUE", 7: "PINK", 8: "YELLOW", 9: "DARK_GREEN", 10: "LIGHT_BLUE",
-    11: "ROYAL_BLUE", 12: "LAVENDER", 13: "GOLD", 14: "NAVY", 15: "SKY_BLUE",
-    16: "PURPLE", 17: "CORAL", 18: "RED", 19: "BEIGE", 20: "GREY",
-    21: "BROWN", 22: "KHAKI", 23: "ORANGE", 24: "TAN",
+    1: "WHITE", 2: "BLACK", 3: "GREY", 4: "LIGHT_GREEN", 5: "MINT",
+    6: "BLUE", 7: "PINK", 8: "YELLOW", 9: "GREEN", 10: "LIGHT_BLUE",
+    11: "DARK_BLUE", 12: "LAVENDER", 13: "LIME", 14: "ROYAL_BLUE", 15: "SKY_BLUE",
+    16: "VIOLET", 17: "ROSE", 18: "RED", 19: "BEIGE", 20: "SILVER",
+    21: "BROWN", 22: "KHAKI", 23: "ORANGE", 24: "BRONZE",
 }
 for color_id, color_name in expected_color_names.items():
     assert f"case {color_id}: return STR_QIDI_COLOR_{color_name}" in web_qidi
