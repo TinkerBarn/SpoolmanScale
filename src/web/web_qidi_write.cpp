@@ -3,6 +3,7 @@
 #include <limits.h>
 
 #include "services/backend_api.h"
+#include "services/qidi_color_names.h"
 #include "services/qidi_record.h"
 #include "services/qidi_spool_profile.h"
 #include "services/tag_write.h"
@@ -27,36 +28,6 @@ bool readNumber(WebServer& srv, const char* key, uint32_t limit, uint32_t& numbe
   }
   number = current;
   return true;
-}
-
-StringID qidiColorName(uint16_t id) {
-  switch (id) {
-    case 1: return STR_QIDI_COLOR_WHITE;
-    case 2: return STR_QIDI_COLOR_BLACK;
-    case 3: return STR_QIDI_COLOR_GREY;
-    case 4: return STR_QIDI_COLOR_LIGHT_GREEN;
-    case 5: return STR_QIDI_COLOR_MINT;
-    case 6: return STR_QIDI_COLOR_BLUE;
-    case 7: return STR_QIDI_COLOR_PINK;
-    case 8: return STR_QIDI_COLOR_YELLOW;
-    case 9: return STR_QIDI_COLOR_GREEN;
-    case 10: return STR_QIDI_COLOR_LIGHT_BLUE;
-    case 11: return STR_QIDI_COLOR_DARK_BLUE;
-    case 12: return STR_QIDI_COLOR_LAVENDER;
-    case 13: return STR_QIDI_COLOR_LIME;
-    case 14: return STR_QIDI_COLOR_ROYAL_BLUE;
-    case 15: return STR_QIDI_COLOR_SKY_BLUE;
-    case 16: return STR_QIDI_COLOR_VIOLET;
-    case 17: return STR_QIDI_COLOR_ROSE;
-    case 18: return STR_QIDI_COLOR_RED;
-    case 19: return STR_QIDI_COLOR_BEIGE;
-    case 20: return STR_QIDI_COLOR_SILVER;
-    case 21: return STR_QIDI_COLOR_BROWN;
-    case 22: return STR_QIDI_COLOR_KHAKI;
-    case 23: return STR_QIDI_COLOR_ORANGE;
-    case 24: return STR_QIDI_COLOR_BRONZE;
-    default: return STR_QIDI_COLOR_ID;
-  }
 }
 
 void sendError(WebServer& srv, int status, StringID message) {
@@ -205,7 +176,7 @@ void writeScript(String& h) {
          "let recognized=false;"
          "function sync(){"
          "const selected=col.selectedOptions[0],hex=selected?.dataset.hex||'';"
-         "if(colorSwatch){colorSwatch.style.backgroundColor=hex;colorSwatch.classList.toggle('qdcolor-silver',selected?.value==='20');}"
+         "if(colorSwatch)colorSwatch.style.backgroundColor=hex;"
          "if(colorName)colorName.textContent=selected?.textContent||messages.pickColor;"
          "const hasSpool=!!spool();if(!hasSpool)document.getElementById('tg-link').checked=false;"
          "submit.disabled=busy||!candidate||(hasSpool&&profileSpool!==spool())||!revision||!vendor.value||!mat.value||!col.value;"
@@ -230,8 +201,8 @@ void writeScript(String& h) {
          "sortedColors(pairs).forEach(([key,name,hex])=>{const option=new Option(name,key);option.dataset.hex=hex;col.add(option);"
          "const row=document.createElement('button');row.type='button';row.className='qdcolor-item';row.dataset.id=key;"
          "row.setAttribute('role','option');const chip=document.createElement('span');chip.className='qdcolor-chip';"
-         "chip.style.backgroundColor=hex;if(key==='20')chip.classList.add('qdcolor-silver');"
-         "row.append(chip,document.createTextNode(name));menu.append(row);});"
+         "chip.style.backgroundColor=hex;const label=document.createElement('span');label.className='qdcolor-name';"
+         "label.textContent=name;row.append(chip,label);menu.append(row);});"
          "col.value=id||'';sync();}"
          "function refresh(){const current=spool(),generation=++request;revision=0;sync();"
          "const url=current?base+'/profile?spool='+encodeURIComponent(current):base+'/profile';"
@@ -304,8 +275,8 @@ void qidiWriteControls(String& h) {
          "border:0;border-radius:4px;background:transparent}.qdcolor-item:hover,.qdcolor-item:focus{"
          "background:var(--surface-2)}.qdcolor-chip{display:inline-block;width:20px;height:20px;"
          "flex:0 0 20px;border:1px solid var(--line);border-radius:4px}"
-         ".qdcolor-chip.qdcolor-silver{background-image:linear-gradient(135deg,rgba(255,255,255,.62),"
-         "rgba(0,0,0,.18));border-color:var(--ink-2)}.qdcolor-arrow{margin-left:auto}</style>");
+         ".qdcolor-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}"
+         ".qdcolor-arrow{margin-left:auto}</style>");
   h += F("<style>.qdidi-fields{margin:12px 0 0 24px;padding:0;border:0;min-width:0}"
          ".qdidi-title{margin:0 0 8px;color:var(--ink-2);font-weight:600}"
          ".qdidi-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}"
@@ -325,7 +296,7 @@ void qidiWriteControls(String& h) {
   h += F("</label><select id='qd-write-color' hidden></select>"
          "<div class='qdcolor-picker'><button id='qd-write-color-toggle' class='qdcolor-toggle' type='button'"
          " aria-haspopup='listbox' aria-expanded='false'><span id='qd-write-color-swatch' class='qdcolor-chip'></span>"
-         "<span id='qd-write-color-name'></span><span class='qdcolor-arrow'>▾</span></button>"
+         "<span id='qd-write-color-name' class='qdcolor-name'></span><span class='qdcolor-arrow'>▾</span></button>"
          "<div id='qd-write-color-options' class='qdcolor-menu' role='listbox' hidden></div></div></div></div></fieldset>"
          "<button id='qd-write-submit' type='submit' data-ic='wr' hidden disabled>");
   h += T(STR_TW_BTN_WRITE);

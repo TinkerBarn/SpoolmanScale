@@ -5,6 +5,7 @@
 #include "info_popup.h"
 #include "second_tag_popup.h"
 #include "services/backend_api.h"
+#include "services/qidi_color_names.h"
 #include "services/qidi_record.h"
 #include "services/qidi_spool_profile.h"
 #include "services/tag_link.h"
@@ -99,7 +100,9 @@ void addChoice(lv_obj_t* box, QidiCatalogKind kind, bool available, uint8_t id) 
   char label[80];
   const char* caption = T(material ? STR_LBL_MATERIAL : STR_LBL_L_COLOR);
   const bool known = available && qidiCatalogLookup(MODEL, kind, id, entry);
-  snprintf(label, sizeof(label), "%s: %s", caption, known ? entry.name : T(STR_W_U1_UNKNOWN));
+  const char* value = known ? (material ? entry.name : T(qidiColorName(entry.id)))
+                            : T(STR_W_U1_UNKNOWN);
+  snprintf(label, sizeof(label), "%s: %s", caption, value);
   addRow(box, label, material ? 1 : 2, material ? PickMaterial : PickColor,
          known && !material ? entry.name : nullptr);
 }
@@ -126,7 +129,9 @@ void choices(lv_obj_t* box, QidiCatalogKind kind) {
   for (; dialog.rows < PAGE_ROWS && dialog.offset + dialog.rows < count; ++dialog.rows) {
     QidiCatalogEntry entry;
     if (!lvListRowFits(&rows, dialog.rows) || !qidiCatalogAt(MODEL, kind, dialog.offset + dialog.rows, entry)) break;
-    addRow(box, entry.name, dialog.rows, entry.id, kind == QidiCatalogKind::Color ? entry.name : nullptr);
+    const bool color = kind == QidiCatalogKind::Color;
+    addRow(box, color ? T(qidiColorName(entry.id)) : entry.name, dialog.rows,
+           entry.id, color ? entry.name : nullptr);
   }
   if (dialog.offset) addButton(box, 1, T(STR_QIDI_PREVIOUS), Previous);
   if (dialog.rows && dialog.offset + dialog.rows < count) addButton(box, 2, T(STR_QIDI_NEXT), Next);

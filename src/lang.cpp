@@ -5199,50 +5199,50 @@ const char* const STRINGS[][3] = {
     "Blanc" },  // STR_QIDI_COLOR_WHITE
   { "Schwarz", "Black",
     "Noir" },  // STR_QIDI_COLOR_BLACK
-  { "Grau", "Gray",
-    "Gris" },  // STR_QIDI_COLOR_GREY
-  { "Hellgrün", "Light green",
-    "Vert clair" },  // STR_QIDI_COLOR_LIGHT_GREEN
-  { "Minzgrün", "Mint",
-    "Menthe" },  // STR_QIDI_COLOR_MINT
-  { "Blau", "Blue",
-    "Bleu" },  // STR_QIDI_COLOR_BLUE
-  { "Pink", "Pink",
-    "Rose" },  // STR_QIDI_COLOR_PINK
-  { "Gelb", "Yellow",
-    "Jaune" },  // STR_QIDI_COLOR_YELLOW
-  { "Grün", "Green",
-    "Vert" },  // STR_QIDI_COLOR_GREEN
-  { "Hellblau", "Light Blue",
-    "Bleu clair" },  // STR_QIDI_COLOR_LIGHT_BLUE
-  { "Dunkelblau", "Dark blue",
-    "Bleu foncé" },  // STR_QIDI_COLOR_DARK_BLUE
+  { "Hellblaugrau", "Light Blue Gray",
+    "Gris bleuté clair" },  // STR_QIDI_COLOR_LIGHT_BLUE_GRAY
+  { "Neongrün", "Neon Green",
+    "Vert fluo" },  // STR_QIDI_COLOR_NEON_GREEN
+  { "Mintgrün", "Mint Green",
+    "Vert menthe" },  // STR_QIDI_COLOR_MINT_GREEN
+  { "Königsblau", "Royal Blue",
+    "Bleu roi" },  // STR_QIDI_COLOR_ROYAL_BLUE
+  { "Hellmagenta", "Light Magenta",
+    "Magenta clair" },  // STR_QIDI_COLOR_LIGHT_MAGENTA
+  { "Zitronengelb", "Lemon Yellow",
+    "Jaune citron" },  // STR_QIDI_COLOR_LEMON_YELLOW
+  { "Waldgrün", "Forest Green",
+    "Vert forêt" },  // STR_QIDI_COLOR_FOREST_GREEN
+  { "Hellhimmelblau", "Light Sky Blue",
+    "Bleu ciel clair" },  // STR_QIDI_COLOR_LIGHT_SKY_BLUE
+  { "Ultramarinblau", "Ultramarine Blue",
+    "Bleu outremer" },  // STR_QIDI_COLOR_ULTRAMARINE_BLUE
   { "Lavendel", "Lavender",
     "Lavande" },  // STR_QIDI_COLOR_LAVENDER
-  { "Limette", "Lime",
-    "Lime" },  // STR_QIDI_COLOR_LIME
-  { "Königsblau", "Royal blue",
-    "Bleu roi" },  // STR_QIDI_COLOR_ROYAL_BLUE
+  { "Limettengelb", "Lime Yellow",
+    "Jaune citron vert" },  // STR_QIDI_COLOR_LIME_YELLOW
+  { "Kobaltblau", "Cobalt Blue",
+    "Bleu cobalt" },  // STR_QIDI_COLOR_COBALT_BLUE
   { "Himmelblau", "Sky Blue",
     "Bleu ciel" },  // STR_QIDI_COLOR_SKY_BLUE
   { "Violett", "Violet",
     "Violet" },  // STR_QIDI_COLOR_VIOLET
-  { "Rose", "Rose",
-    "Rose" },  // STR_QIDI_COLOR_ROSE
-  { "Rot", "Red",
-    "Rouge" },  // STR_QIDI_COLOR_RED
-  { "Beige", "Beige",
-    "Beige" },  // STR_QIDI_COLOR_BEIGE
-  { "Silber", "Silver",
-    "Argent" },  // STR_QIDI_COLOR_SILVER
-  { "Braun", "Brown",
-    "Brun" },  // STR_QIDI_COLOR_BROWN
-  { "Khaki", "Khaki",
-    "Kaki" },  // STR_QIDI_COLOR_KHAKI
+  { "Korallenrosa", "Coral Pink",
+    "Rose corail" },  // STR_QIDI_COLOR_CORAL_PINK
+  { "Hellrot", "Bright Red",
+    "Rouge vif" },  // STR_QIDI_COLOR_BRIGHT_RED
+  { "Cremeweiß", "Cream White",
+    "Blanc crème" },  // STR_QIDI_COLOR_CREAM_WHITE
+  { "Blaugrau", "Blue Gray",
+    "Gris bleuté" },  // STR_QIDI_COLOR_BLUE_GRAY
+  { "Dunkelbraun", "Dark Brown",
+    "Brun foncé" },  // STR_QIDI_COLOR_DARK_BROWN
+  { "Khakibeige", "Khaki Beige",
+    "Beige kaki" },  // STR_QIDI_COLOR_KHAKI_BEIGE
   { "Orange", "Orange",
     "Orange" },  // STR_QIDI_COLOR_ORANGE
-  { "Bronze", "Bronze",
-    "Bronze" },  // STR_QIDI_COLOR_BRONZE
+  { "Ocker", "Ochre",
+    "Ocre" },  // STR_QIDI_COLOR_OCHRE
   { "QIDI-Drucker (optional)", "QIDI printer (optional)",
     "QIDI (facultatif)" },  // STR_W_QIDI_PRINTER_URL
   { "Verbindung testen", "Test connection",
